@@ -142,31 +142,65 @@ html[data-text-scale="3"] body {
   animation: route-flow 1.2s linear infinite;
 }
 
-@keyframes cosmos-breathe {
+@keyframes cosmos-branch-left {
   0%, 100% {
-    transform: scale(1) rotate(-0.45deg) translate3d(0, 0, 0);
+    transform: rotate(-1.05deg);
   }
   50% {
-    transform: scale(1.016) rotate(0.45deg) translate3d(0, -4px, 0);
+    transform: rotate(1.15deg);
   }
 }
 
-.cosmos-breathe {
-  transform-origin: center center;
-  animation: cosmos-breathe 9.5s ease-in-out 2.5s infinite;
-}
-
-@keyframes petal-drift {
+@keyframes cosmos-branch-right {
   0%, 100% {
-    transform: translate3d(0, 0, 0) rotate(0deg);
-    opacity: 0.45;
+    transform: rotate(1.1deg);
   }
   50% {
-    transform: translate3d(10px, -14px, 0) rotate(12deg);
-    opacity: 0.72;
+    transform: rotate(-1.2deg);
   }
 }
 
-.petal-drift {
-  animation: petal-drift var(--drift-dur, 7s) ease-in-out var(--drift-delay, 2.3s) infinite;
+.cosmos-branch-left {
+  transform-box: view-box;
+  animation: cosmos-branch-left 7.4s ease-in-out 2.4s infinite;
+}
+
+.cosmos-branch-right {
+  transform-box: view-box;
+  animation: cosmos-branch-right 8.3s ease-in-out 2.7s infinite;
+}
+
+@keyframes petal-fall-y {
+  0% {
+    transform: translate3d(0, -12px, 0);
+    opacity: 0;
+  }
+  12% {
+    opacity: var(--petal-alpha, 0.8);
+  }
+  82% {
+    opacity: var(--petal-alpha, 0.74);
+  }
+  100% {
+    transform: translate3d(0, 72vh, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes petal-flutter-x {
+  0%, 100% {
+    transform: translate3d(calc(var(--sway-x, 22px) * -1), 0, 0) rotate(-24deg) scaleY(0.95);
+  }
+  50% {
+    transform: translate3d(var(--sway-x, 22px), 0, 0) rotate(32deg) scaleY(0.62);
+  }
+}
+
+.petal-fall-y {
+  opacity: 0;
+  animation: petal-fall-y var(--fall-dur, 12s) linear var(--fall-delay, 2.2s) infinite;
+}
+
+.petal-flutter-x {
+  animation: petal-flutter-x var(--flutter-dur, 4.2s) ease-in-out var(--flutter-delay, 0s) infinite;
 }
