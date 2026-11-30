@@ -270,7 +270,7 @@ export function ParkMap({
             <polyline
               points={polyPoints}
               fill="none"
-              stroke="#2563eb"
+              stroke="#0075de"
               strokeWidth={5.5}
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -278,7 +278,7 @@ export function ParkMap({
               className="route-dash"
             />
             {routePoints.slice(1, -1).map((pt, i) => (
-              <circle key={i} cx={pt.x} cy={pt.y} r={4.5} fill="#ffffff" stroke="#2563eb" strokeWidth={2.5} />
+              <circle key={i} cx={pt.x} cy={pt.y} r={4.5} fill="#ffffff" stroke="#0075de" strokeWidth={2.5} />
             ))}
           </g>
         )}
@@ -286,15 +286,15 @@ export function ParkMap({
         {/* 실시간 내 위치 점 (공원 안) 또는 방향 화살표 (공원 밖) */}
         {proj && proj.inside && (
           <g transform={`translate(${proj.x} ${proj.y})`} pointerEvents="none">
-            <circle r={18} fill={isDemoLoc ? '#d97706' : '#2563eb'} className="loc-halo" />
-            <circle r={11} fill={isDemoLoc ? '#d97706' : '#2563eb'} stroke="#ffffff" strokeWidth="4" />
+            <circle r={18} fill={isDemoLoc ? '#d97706' : '#0075de'} className="loc-halo" />
+            <circle r={11} fill={isDemoLoc ? '#d97706' : '#0075de'} stroke="#ffffff" strokeWidth="4" />
           </g>
         )}
         {proj && !proj.inside && (
           <g transform={`translate(${proj.edgeX} ${proj.edgeY})`} pointerEvents="none">
-            <circle r={20} fill="#2563eb" opacity="0.16" />
+            <circle r={20} fill="#0075de" opacity="0.16" />
             <g transform={`rotate(${proj.angleDeg})`}>
-              <circle r={14} fill="#2563eb" stroke="#ffffff" strokeWidth="3" />
+              <circle r={14} fill="#0075de" stroke="#ffffff" strokeWidth="3" />
               <path d="M-4 -5 L6 0 L-4 5 L-1.5 0 Z" fill="#ffffff" />
             </g>
           </g>
@@ -312,7 +312,7 @@ export function ParkMap({
         >
           <span
             className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold text-white shadow-sm ${
-              isDemoLoc ? 'bg-[#d97706]' : 'bg-[#2563eb]'
+              isDemoLoc ? 'bg-[#d97706]' : 'bg-[#0075de]'
             }`}
           >
             {proj.inside ? t.mapMyLoc : t.mapMyDir(formatDistance(proj.centerDistM))}

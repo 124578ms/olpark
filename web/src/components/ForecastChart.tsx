@@ -42,7 +42,7 @@ export function ForecastChart({ site, values, hour, onHour, nowHour, withShow, a
   const t = T[lang]
   const [wrapRef, W] = useWidth()
   const narrow = W < 480
-  const H = narrow ? 220 : 260
+  const H = narrow ? 220 : 256
   const PAD_R = lang === 'ko' ? (narrow ? 60 : 64) : narrow ? 70 : 78
   const hours = Array.from({ length: OPEN_TO - OPEN_FROM + 1 }, (_, i) => OPEN_FROM + i)
   const max = Math.max(site.thresholds[2], ...hours.map((h) => values[h])) * (rainHours.length ? 1.25 : 1.08)
@@ -67,13 +67,13 @@ export function ForecastChart({ site, values, hour, onHour, nowHour, withShow, a
         {/* 등급 기준선 */}
         {site.thresholds.map((th, i) => (
           <g key={th}>
-            <line x1={PAD_L} x2={W - PAD_R + 8} y1={y(th)} y2={y(th)} stroke="var(--color-line-strong)" strokeDasharray="2 4" />
+            <line x1={PAD_L} x2={W - PAD_R + 8} y1={y(th)} y2={y(th)} stroke="rgb(0 0 0 / 0.08)" strokeDasharray="3 4" />
             <text x={W - PAD_R + 12} y={y(th) + 4} fontSize={narrow ? '10.5' : '11.5'} fill="var(--color-ink-3)">
               {levelLabelCompact(lang, (i + 1) as Level, narrow)}
             </text>
           </g>
         ))}
-        <line x1={PAD_L} x2={W - PAD_R + 8} y1={PAD_T + plotH} y2={PAD_T + plotH} stroke="var(--color-line-strong)" />
+        <line x1={PAD_L} x2={W - PAD_R + 8} y1={PAD_T + plotH} y2={PAD_T + plotH} stroke="rgb(0 0 0 / 0.12)" />
 
         {/* 공연 가정 구간 */}
         {withShow && showRange && (
@@ -81,10 +81,10 @@ export function ForecastChart({ site, values, hour, onHour, nowHour, withShow, a
             <path
               d={`M${showStart} ${PAD_T - 6} V${PAD_T - 12} H${showEnd} V${PAD_T - 6}`}
               fill="none"
-              stroke="var(--color-ink-3)"
-              strokeWidth="1"
+              stroke="var(--color-park)"
+              strokeWidth="1.25"
             />
-            <text x={(showStart + showEnd) / 2} y={PAD_T - 16} textAnchor="middle" fontSize="12" fill="var(--color-ink-2)">
+            <text x={(showStart + showEnd) / 2} y={PAD_T - 17} textAnchor="middle" fontSize="12" fontWeight="600" fill="var(--color-park)">
               {showLabel}
             </text>
           </g>
@@ -117,23 +117,26 @@ export function ForecastChart({ site, values, hour, onHour, nowHour, withShow, a
               <motion.rect
                 x={x(h)}
                 width={barW}
-                rx={4}
+                rx={5}
                 fill={LEVEL_COLOR[lv]}
                 initial={{ y: PAD_T + plotH, height: 0 }}
                 animate={{ y: top, height: PAD_T + plotH - top }}
-                transition={{ duration: 0.6, delay: i * 0.018, ease: [0.22, 1, 0.36, 1] }}
+                transition={{ duration: 0.55, delay: i * 0.016, ease: [0.22, 1, 0.36, 1] }}
               />
               {selected && (
-                <rect
-                  x={x(h) - 3}
-                  y={top - 3}
-                  width={barW + 6}
-                  height={PAD_T + plotH - top + 3}
-                  rx={6}
-                  fill="none"
-                  stroke="var(--color-ink)"
-                  strokeWidth="1.5"
-                />
+                <g>
+                  <rect
+                    x={x(h) - 2.5}
+                    y={top - 2.5}
+                    width={barW + 5}
+                    height={PAD_T + plotH - top + 2.5}
+                    rx={7}
+                    fill="none"
+                    stroke="#191918"
+                    strokeWidth="2"
+                  />
+                  <circle cx={x(h) + barW / 2} cy={Math.max(PAD_T - 6, top - 8)} r={3} fill="#191918" />
+                </g>
               )}
             </g>
           )
@@ -162,11 +165,11 @@ export function ForecastChart({ site, values, hour, onHour, nowHour, withShow, a
             )
           })}
 
-        {/* 지금 */}
+        {/* 지금: Notion Calendar 현재 시각 코럴 레드 포인트 */}
         {nowHour !== null && nowHour >= OPEN_FROM && nowHour <= OPEN_TO && (
           <g pointerEvents="none">
-            <circle cx={x(nowHour) + barW / 2} cy={PAD_T + plotH + 7} r={3} fill="var(--color-park)" />
-            <text x={x(nowHour) + barW / 2} y={H - 6} textAnchor="middle" fontSize="11" fontWeight="600" fill="var(--color-park)">
+            <circle cx={x(nowHour) + barW / 2} cy={PAD_T + plotH + 7} r={3.5} fill="#eb5757" />
+            <text x={x(nowHour) + barW / 2} y={H - 5} textAnchor="middle" fontSize="11" fontWeight="700" fill="#eb5757">
               {t.chartNow}
             </text>
           </g>
@@ -176,7 +179,7 @@ export function ForecastChart({ site, values, hour, onHour, nowHour, withShow, a
         {hours
           .filter((h) => h % (narrow ? 6 : 3) === 0 && (nowHour === null || Math.abs(h - nowHour) > 1))
           .map((h) => (
-            <text key={h} x={x(h) + barW / 2} y={H - 6} textAnchor="middle" fontSize="11" fill="var(--color-ink-3)" className="num">
+            <text key={h} x={x(h) + barW / 2} y={H - 5} textAnchor="middle" fontSize="11" fill="var(--color-ink-3)" className="num">
               {formatShortHour(lang, h)}
             </text>
           ))}

@@ -21,7 +21,7 @@ import { peopleForecastAt, weatherAt, type DayWeather, type Live, type LiveCalib
 import { LEVEL_COLOR, formatPct, levelOf, peakWindow, quietestHour, type GateLoad, type ShowPlan, type SiteData } from '../lib/model'
 import { ForecastChart } from './ForecastChart'
 import { LiveStrip } from './LiveStrip'
-import { Card, GateChip, LevelBadge, NumberRoll } from './ui'
+import { GateChip, LevelBadge, NotionCalendarLogo, NotionSticker, NumberRoll } from './ui'
 
 type Props = {
   site: SiteData
@@ -48,6 +48,7 @@ type Props = {
   days: { date: Date; show: boolean; holiday: string | null; weather: DayWeather | null }[]
   holiday: string | null
   holidayFx: { kind: 'major' | 'other'; factor: number; days: number } | null
+  onOpenCare?: () => void
 }
 
 function headlineText(lang: Lang, offset: number, d: Date, ps: number, pe: number) {
@@ -73,6 +74,52 @@ function rainRangeText(lang: Lang, hours: number[]) {
   return lang === 'en' ? `${joined}, etc.` : lang === 'ja' ? `${joined}など` : lang === 'zh' ? `${joined}等` : `${joined} 등`
 }
 
+function HeroStickers() {
+  return (
+    <div className="pointer-events-none absolute inset-0 hidden lg:block" aria-hidden>
+      {/* 왼쪽 3개 파스텔 이벤트 스티커 */}
+      <NotionSticker tone="blue" className="absolute left-6 top-6">
+        <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.6">
+          <rect x="3" y="4" width="18" height="14" rx="2" />
+          <path d="M8 21h8M12 18v3M8 10h.01M16 10h.01M9 13.5c1.5 1 4.5 1 6 0" strokeLinecap="round" />
+        </svg>
+      </NotionSticker>
+      <NotionSticker tone="yellow" className="absolute left-20 top-36">
+        <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.6">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M3.6 9h16.8M3.6 15h16.8M12 3a13 13 0 0 0 0 18M12 3a13 13 0 0 1 0 18" />
+        </svg>
+      </NotionSticker>
+      <NotionSticker tone="red" className="absolute left-0 top-64">
+        <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.6">
+          <circle cx="12" cy="13" r="8" />
+          <path d="M12 9v4l2.5 2M9 3h6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </NotionSticker>
+
+      {/* 오른쪽 3개 파스텔 이벤트 스티커 */}
+      <NotionSticker tone="purple" className="absolute right-16 top-16">
+        <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.6">
+          <path d="M5 7l2 2 3-3M5 13l2 2 3-3M13 8h6M13 14h6M13 19h6M5 19h2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </NotionSticker>
+      <NotionSticker tone="teal" className="absolute right-0 top-8">
+        <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.6">
+          <circle cx="6.5" cy="15.5" r="3.5" />
+          <circle cx="17.5" cy="15.5" r="3.5" />
+          <path d="M10 15.5h3l-2-6h3.5M14.5 9.5l3 6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </NotionSticker>
+      <NotionSticker tone="orange" className="absolute right-8 top-60">
+        <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.6">
+          <path d="M12 21s-6.5-4.3-6.5-9.5a3.8 3.8 0 0 1 6.5-2.6A3.8 3.8 0 0 1 18.5 11.5C18.5 16.7 12 21 12 21Z" />
+          <path d="M12 10v4M10 12h4" strokeLinecap="round" />
+        </svg>
+      </NotionSticker>
+    </div>
+  )
+}
+
 export function Forecast(p: Props) {
   const { lang } = useLang()
   const t = T[lang]
@@ -87,138 +134,205 @@ export function Forecast(p: Props) {
   const showLabel = p.showPlan?.start != null ? t.showRangeStart(formatHour(lang, p.showPlan.start)) : t.showRangeDefault
 
   return (
-    <section aria-labelledby="answer" className="pt-10 sm:pt-16">
-      <p className="text-[15px] text-ink-2">{formatDateLabel(lang, p.date)}</p>
-      <h1 id="answer" className="mt-2 max-w-[22ch] text-balance text-[30px] font-semibold leading-[1.25] tracking-[-0.02em] sm:text-[42px]">
-        {headlineText(lang, p.dayOffset, p.date, ps, pe)}
-      </h1>
-      {p.events.length > 0 && (
-        <ul className="mt-4 flex flex-col gap-1 text-[15px]" aria-label={subject}>
-          {p.events.slice(0, 3).map((e) => (
-            <li key={e.url} className="flex min-w-0 items-baseline gap-2">
-              <span className="shrink-0 text-ink-3">{translatePlace(lang, e.place)}</span>
-              <a href={e.url} target="_blank" rel="noreferrer" className="truncate text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink">
-                {e.title}
-              </a>
-            </li>
-          ))}
-          {p.events.length > 3 && <li className="text-[13px] text-ink-3">{t.moreShows(p.events.length - 3)}</li>}
-        </ul>
-      )}
-      <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3 text-[15px] text-ink-2">
-        <span>
-          {t.quietTime} <strong className="font-medium text-ink">{formatHour(lang, quiet)}</strong>
-        </span>
-        <span className="hidden h-4 w-px bg-line-strong sm:block" aria-hidden />
-        <span className="inline-flex items-center gap-2">
-          {t.recGateAt(formatHour(lang, p.hour))} <GateChip gate={p.gate.gate} size="sm" />
-        </span>
+    <section aria-labelledby="answer" className="pt-8 sm:pt-14">
+      {/* Notion Calendar 중앙 히어로 + 플로팅 이벤트 스티커 */}
+      <div className="relative pb-6 pt-2 text-center sm:pb-10 sm:pt-6">
+        <HeroStickers />
+
+        <div className="relative mx-auto flex max-w-[680px] flex-col items-center">
+          <NotionCalendarLogo day={p.date.getDate()} size="lg" />
+
+          <p className="mt-3.5 text-[14px] font-semibold tracking-[-0.01em] text-ink-2">
+            {t.brand} · {formatDateLabel(lang, p.date)}
+          </p>
+
+          <h1
+            id="answer"
+            className="mt-3 max-w-[16ch] text-balance text-[34px] font-bold leading-[1.1] tracking-[-0.035em] text-ink sm:text-[52px] lg:text-[56px]"
+          >
+            {headlineText(lang, p.dayOffset, p.date, ps, pe)}
+          </h1>
+
+          {/* 오늘 공연 일정 Notion 이벤트 블록 칩 */}
+          {p.events.length > 0 && (
+            <ul className="mt-4 flex flex-wrap items-center justify-center gap-2" aria-label={subject}>
+              {p.events.slice(0, 3).map((e) => (
+                <li key={e.url} className="max-w-full">
+                  <a
+                    href={e.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex max-w-full items-center gap-1.5 rounded-[6px] border-l-[3px] border-[#0075de] bg-[#e8f4fc] px-2.5 py-1 text-[12px] font-medium text-[#0b4f8a] transition-opacity hover:opacity-85"
+                  >
+                    <span className="shrink-0 font-semibold">{translatePlace(lang, e.place)}</span>
+                    <span className="truncate">{e.title}</span>
+                  </a>
+                </li>
+              ))}
+              {p.events.length > 3 && <li className="text-[12px] text-ink-3">{t.moreShows(p.events.length - 3)}</li>}
+            </ul>
+          )}
+
+          {/* 한산한 시간 · 추천 출입문 요약 */}
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[15px] text-ink-2">
+            <span>
+              {t.quietTime} <strong className="font-semibold text-ink">{formatHour(lang, quiet)}</strong>
+            </span>
+            <span className="hidden h-4 w-px bg-line-strong sm:block" aria-hidden />
+            <span className="inline-flex items-center gap-2">
+              {t.recGateAt(formatHour(lang, p.hour))} <GateChip gate={p.gate.gate} size="sm" />
+            </span>
+          </div>
+
+          {/* Notion Calendar 2버튼 CTA 행 */}
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+            <a
+              href="#forecast-window"
+              className="inline-flex items-center justify-center rounded-[8px] bg-[#191918] px-4 py-2 text-[15px] font-medium text-white transition-colors hover:bg-[#31302e]"
+            >
+              시간대별 예보 보기
+            </a>
+            <button
+              type="button"
+              onClick={p.onOpenCare}
+              className="inline-flex items-center justify-center rounded-[8px] border border-black/14 bg-white px-4 py-2 text-[15px] font-medium text-[#191918] transition-colors hover:bg-sunk"
+            >
+              화장실·수유·응급 길 안내
+            </button>
+          </div>
+        </div>
       </div>
-      {p.dayOffset === 0 && p.live && <LiveStrip live={p.live} now={p.now} />}
 
-      <Card className="mt-6 p-4 sm:p-6">
-        <DayStrip days={p.days} selected={p.dayOffset} onDay={p.onDay} />
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-[13px] text-ink-3">
-            {p.days[p.dayOffset]?.weather
-              ? formatDayWeatherLine(lang, p.days[p.dayOffset].weather!)
-              : p.dayOffset > 2
-                ? t.noWeatherYet
-                : ''}
-          </p>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            {p.liveCal && <Toggle label={t.toggleLiveCal} checked={p.useLiveCal} onChange={p.onLiveCal} />}
-            <Toggle label={p.events.length > 0 ? t.toggleShowOn : t.toggleShowSim} checked={p.withShow} onChange={p.onShow} />
+      {/* Notion Calendar 스타일 #f6f5f4 쇼케이스 프레임 + 순백 앱 창 */}
+      <div id="forecast-window" className="mt-4 rounded-[20px] bg-sunk p-2.5 sm:p-5">
+        <div className="notion-window overflow-hidden rounded-[14px] bg-white">
+          {/* 상단 앱 창 툴바: 좌측 실시간 현황 · 우측 예보 스위치 */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-[#fbfbfa] px-4 py-2.5 sm:px-5">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="hidden items-center gap-1.5 sm:flex" aria-hidden>
+                <span className="h-2.5 w-2.5 rounded-full bg-black/12" />
+                <span className="h-2.5 w-2.5 rounded-full bg-black/12" />
+                <span className="h-2.5 w-2.5 rounded-full bg-black/12" />
+              </div>
+              {p.dayOffset === 0 && p.live ? (
+                <LiveStrip live={p.live} now={p.now} />
+              ) : (
+                <span className="text-[13px] font-medium text-ink-2">{formatDateLabel(lang, p.date)}</span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+              {p.liveCal && <Toggle label={t.toggleLiveCal} checked={p.useLiveCal} onChange={p.onLiveCal} />}
+              <Toggle label={p.events.length > 0 ? t.toggleShowOn : t.toggleShowSim} checked={p.withShow} onChange={p.onShow} />
+            </div>
+          </div>
+
+          <div className="p-4 sm:p-6">
+            <DayStrip days={p.days} selected={p.dayOffset} onDay={p.onDay} />
+
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[13px] text-ink-2">
+                {p.days[p.dayOffset]?.weather
+                  ? formatDayWeatherLine(lang, p.days[p.dayOffset].weather!)
+                  : p.dayOffset > 2
+                    ? t.noWeatherYet
+                    : ''}
+              </p>
+            </div>
+
+            <div className="mt-4">
+              <ForecastChart
+                site={p.site}
+                values={p.values}
+                hour={p.hour}
+                onHour={p.onHour}
+                nowHour={p.dayOffset === 0 ? p.nowHour : null}
+                withShow={p.withShow}
+                animKey={`${p.dayOffset}-${p.withShow}-${lang}`}
+                showRange={p.showPlan?.range ?? null}
+                showLabel={showLabel}
+                rainHours={p.rainHours}
+                pops={p.pops}
+              />
+            </div>
+          </div>
+
+          {/* 하단 인스펙터 바 */}
+          <div className="border-t border-line bg-[#fbfbfa] px-4 py-4 sm:px-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <p className="text-[13px] font-medium text-ink-3">{t.expectedParkingAt(formatHour(lang, p.hour))}</p>
+                <p className="mt-1 flex items-baseline gap-3">
+                  <span className="text-[32px] font-bold leading-none tracking-[-0.03em] text-ink">
+                    <NumberRoll value={sel} format={(n) => fmtNum(lang, n)} />
+                    {t.carUnit && <span className="ml-1 text-[17px] font-medium text-ink-2">{t.carUnit}</span>}
+                  </span>
+                  <LevelBadge level={selLv} />
+                </p>
+                {!w && p.pops[p.hour] !== null && (
+                  <p className="mt-2 text-[13px] text-ink-2">{t.midPopNote(p.hour < 12, p.pops[p.hour]!)}</p>
+                )}
+                {w && (
+                  <p className="mt-2 text-[13px] text-ink-2">
+                    {t.weatherPrefix}
+                    {formatWeatherHour(lang, w)}
+                    {w.pop !== null && w.pop > 0 && t.popRate(w.pop)}
+                  </p>
+                )}
+                {pf && (
+                  <p className="mt-1 text-[13px] text-ink-2">
+                    {t.seoulPopForecast(translatePeopleLevel(lang, pf.level), fmtNum(lang, pf.min), fmtNum(lang, pf.max))}
+                  </p>
+                )}
+                {selLv === 3 && <p className="mt-1.5 text-[13px] font-medium text-lv3">{t.transitWarn}</p>}
+              </div>
+
+              <ul className="flex flex-wrap gap-x-4 gap-y-2 text-[13px] text-ink-2">
+                {([0, 1, 2, 3] as const).map((lv) => (
+                  <li key={lv} className="inline-flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: LEVEL_COLOR[lv] }} aria-hidden />
+                    {levelLabel(lang, lv)}
+                  </li>
+                ))}
+                {p.rainHours.length > 0 && (
+                  <li className="inline-flex items-center gap-1.5 font-medium text-rain">
+                    <Drop size={10} />
+                    {t.rainLegend}
+                  </li>
+                )}
+              </ul>
+            </div>
+
+            {(p.holiday || (rainFx && rainFx.factor < 1) || p.showPlan || (p.liveCal && p.useLiveCal)) && (
+              <div className="mt-3.5 flex flex-col gap-1.5 border-t border-line pt-3 text-[12px] leading-relaxed text-ink-3">
+                {p.holiday && p.holidayFx && <p>{holidayNote(lang, p.holiday, p.holidayFx)}</p>}
+                {rainFx && rainFx.factor < 1 && (
+                  <p>{rainNote(lang, p.rainCoarse, p.rainHours, [0, 6].includes(p.date.getDay()), rainFx.factor)}</p>
+                )}
+                {p.showPlan && (
+                  <p>
+                    {showNote(lang, p.showPlan)}
+                    {p.events.length > 1 ? multiShowNote(lang, p.events.length - 1) : ''}
+                  </p>
+                )}
+                {p.liveCal && p.useLiveCal && <p>{liveCalNote(lang, p.liveCal)}</p>}
+              </div>
+            )}
           </div>
         </div>
-
-        <div className="mt-5">
-          <ForecastChart
-            site={p.site}
-            values={p.values}
-            hour={p.hour}
-            onHour={p.onHour}
-            nowHour={p.dayOffset === 0 ? p.nowHour : null}
-            withShow={p.withShow}
-            animKey={`${p.dayOffset}-${p.withShow}-${lang}`}
-            showRange={p.showPlan?.range ?? null}
-            showLabel={showLabel}
-            rainHours={p.rainHours}
-            pops={p.pops}
-          />
-        </div>
-
-        <div className="mt-4 flex flex-col gap-4 border-t border-line pt-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="text-[14px] text-ink-3">{t.expectedParkingAt(formatHour(lang, p.hour))}</p>
-            <p className="mt-1 flex items-baseline gap-3">
-              <span className="text-[32px] font-semibold leading-none tracking-[-0.02em]">
-                <NumberRoll value={sel} format={(n) => fmtNum(lang, n)} />
-                {t.carUnit && <span className="ml-1 text-[18px] font-medium text-ink-2">{t.carUnit}</span>}
-              </span>
-              <LevelBadge level={selLv} />
-            </p>
-            {!w && p.pops[p.hour] !== null && (
-              <p className="mt-2 text-[13px] text-ink-2">{t.midPopNote(p.hour < 12, p.pops[p.hour]!)}</p>
-            )}
-            {w && (
-              <p className="mt-2 text-[13px] text-ink-2">
-                {t.weatherPrefix}
-                {formatWeatherHour(lang, w)}
-                {w.pop !== null && w.pop > 0 && t.popRate(w.pop)}
-              </p>
-            )}
-            {pf && (
-              <p className="mt-1 text-[13px] text-ink-2">
-                {t.seoulPopForecast(translatePeopleLevel(lang, pf.level), fmtNum(lang, pf.min), fmtNum(lang, pf.max))}
-              </p>
-            )}
-            {selLv === 3 && <p className="mt-1.5 text-[13px] font-medium text-lv3">{t.transitWarn}</p>}
-          </div>
-          <ul className="flex flex-wrap gap-x-4 gap-y-2 text-[13px] text-ink-2">
-            {([0, 1, 2, 3] as const).map((lv) => (
-              <li key={lv} className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: LEVEL_COLOR[lv] }} aria-hidden />
-                {levelLabel(lang, lv)}
-              </li>
-            ))}
-            {p.rainHours.length > 0 && (
-              <li className="inline-flex items-center gap-1.5 font-medium text-rain">
-                <Drop size={10} />
-                {t.rainLegend}
-              </li>
-            )}
-          </ul>
-        </div>
-
-        {p.holiday && p.holidayFx && (
-          <p className="mt-3 text-[13px] text-ink-3">{holidayNote(lang, p.holiday, p.holidayFx)}</p>
-        )}
-        {rainFx && rainFx.factor < 1 && (
-          <p className="mt-3 text-[13px] text-ink-3">
-            {rainNote(lang, p.rainCoarse, p.rainHours, [0, 6].includes(p.date.getDay()), rainFx.factor)}
-          </p>
-        )}
-        {p.showPlan && (
-          <p className="mt-3 text-[13px] text-ink-3">
-            {showNote(lang, p.showPlan)}
-            {p.events.length > 1 ? multiShowNote(lang, p.events.length - 1) : ''}
-          </p>
-        )}
-        {p.liveCal && p.useLiveCal && <p className="mt-3 text-[13px] text-ink-3">{liveCalNote(lang, p.liveCal)}</p>}
-      </Card>
+      </div>
     </section>
   )
 }
 
 function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
-    <label className="inline-flex cursor-pointer items-center gap-2.5 text-[14px] text-ink-2">
+    <label className="inline-flex cursor-pointer items-center gap-2 text-[13px] font-medium text-ink-2">
       <span>{label}</span>
       <span className="relative inline-flex">
         <input type="checkbox" className="peer sr-only" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-        <span className="h-6 w-10 rounded-full bg-line-strong transition-colors peer-checked:bg-park" />
-        <span className="absolute left-1 top-1 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-200 ease-[var(--ease-out-soft)] peer-checked:translate-x-4" />
+        <span className="h-5 w-9 rounded-full bg-black/15 transition-colors peer-checked:bg-[#0075de]" />
+        <span className="absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-200 ease-[var(--ease-out-soft)] peer-checked:translate-x-4" />
       </span>
     </label>
   )
@@ -259,22 +373,36 @@ function DayStrip({
             aria-selected={on}
             aria-label={`${d.date.getMonth() + 1}/${d.date.getDate()}${holName ? ` ${holName}` : ''}${d.show ? ', show' : ''}${wet ? ', rain' : ''}`}
             onClick={() => onDay(i)}
-            className={`flex w-[58px] shrink-0 snap-start flex-col items-center rounded-[12px] border px-1 pb-1.5 pt-2 transition-colors ${
-              on ? 'border-ink bg-ink text-paper' : 'border-line bg-surface text-ink-2 hover:border-line-strong hover:text-ink'
+            className={`flex w-[58px] shrink-0 snap-start flex-col items-center rounded-[10px] border px-1 pb-1.5 pt-2 transition-colors ${
+              on
+                ? 'border-[#191918] bg-[#191918] text-white'
+                : 'border-line bg-white text-ink-2 hover:border-line-strong hover:bg-sunk hover:text-ink'
             }`}
           >
-            <span className="text-[12px]">{formatDayShort(lang, i, d.date)}</span>
-            <span className={`num font-semibold leading-tight ${monthChange ? 'text-[15px]' : 'text-[18px]'} ${red && !on ? 'text-lv3' : ''}`}>
+            <span className={`text-[11px] font-medium ${i === 0 && !on ? 'text-[#eb5757]' : ''}`}>
+              {formatDayShort(lang, i, d.date)}
+            </span>
+            <span
+              className={`num mt-0.5 inline-flex items-center justify-center font-bold leading-tight ${
+                monthChange ? 'text-[14px]' : 'text-[17px]'
+              } ${
+                i === 0 && !on
+                  ? 'rounded-[6px] bg-[#eb5757] px-1.5 py-px text-white'
+                  : red && !on
+                    ? 'text-[#eb5757]'
+                    : ''
+              }`}
+            >
               {monthChange ? `${d.date.getMonth() + 1}/${d.date.getDate()}` : d.date.getDate()}
             </span>
             <span className="mt-1 flex h-4 items-center gap-1 text-[11px] leading-none">
               {wet ? (
-                <span className={`inline-flex items-center gap-0.5 font-medium ${on ? 'text-[#9cc5ea]' : 'text-rain'}`}>
+                <span className={`inline-flex items-center gap-0.5 font-medium ${on ? 'text-[#8ec8ff]' : 'text-rain'}`}>
                   <Drop size={9} />
                   {wx?.pop ?? ''}
                 </span>
               ) : null}
-              {d.show && <span className={`h-1.5 w-1.5 rounded-full ${on ? 'bg-lv1' : 'bg-park'}`} aria-hidden />}
+              {d.show && <span className={`h-1.5 w-1.5 rounded-full ${on ? 'bg-[#68b5ff]' : 'bg-[#0075de]'}`} aria-hidden />}
             </span>
           </button>
         )

@@ -1,42 +1,49 @@
 import { T, fmtNum, formatClock, translatePeopleLevel, useLang } from '../lib/i18n'
 import { isLiveStale, type Live } from '../lib/live'
 
-/** 지금 상황: 실시간 주차 · 공원 안 인구 · 갱신 시각 */
+/** Notion Calendar 상단 메뉴바 위젯 스타일의 실시간 현황 바 */
 export function LiveStrip({ live, now }: { live: Live; now: Date }) {
   const { lang } = useLang()
   const t = T[lang]
-  const items: { label: string; value: string; note?: string }[] = []
-  if (live.parking) {
-    items.push({
-      label: t.liveParking,
-      value: t.carUnit ? `${fmtNum(lang, live.parking.sum)}${lang === 'en' ? ' ' : ''}${t.carUnit}` : fmtNum(lang, live.parking.sum),
-    })
-  }
-  if (live.people) {
-    items.push({
-      label: t.livePeople,
-      value: `${fmtNum(lang, live.people.min)}–${fmtNum(lang, live.people.max)}${t.peopleUnit}`,
-      note: translatePeopleLevel(lang, live.people.level),
-    })
-  }
-  if (items.length === 0) return null
+  if (!live.parking && !live.people) return null
   const stale = isLiveStale(live, now)
   const md = `${Number(live.updatedAt.slice(5, 7))}.${Number(live.updatedAt.slice(8, 10))} `
 
   return (
-    <div className="mt-6 flex flex-wrap items-stretch gap-x-6 gap-y-4 rounded-xl border border-line bg-surface px-4 py-3 sm:px-5">
-      {items.map((it, i) => (
-        <div key={it.label} className={`flex flex-col gap-1 ${i > 0 ? 'sm:border-l sm:border-line sm:pl-6' : ''}`}>
-          <span className="text-[13px] text-ink-3">{it.label}</span>
-          <span className="flex items-baseline gap-2">
-            <span className="num text-[20px] font-semibold tracking-[-0.01em]">{it.value}</span>
-            {it.note && <span className="text-[13px] font-medium text-park">{it.note}</span>}
+    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] text-ink-2">
+      <span className="inline-flex items-center gap-1.5 font-medium text-ink">
+        <span className="h-2 w-2 rounded-full bg-[#0f7b6c]" aria-hidden />
+        {live.parking && (
+          <span>
+            {t.liveParking}{' '}
+            <strong className="num font-semibold">
+              {t.carUnit ? `${fmtNum(lang, live.parking.sum)}${t.carUnit}` : fmtNum(lang, live.parking.sum)}
+            </strong>
           </span>
-        </div>
-      ))}
-      <p className="flex w-full items-end text-[12px] text-ink-3 sm:ml-auto sm:w-auto">
+        )}
+      </span>
+      {live.parking && live.people && (
+        <span className="text-ink-3" aria-hidden>
+          ·
+        </span>
+      )}
+      {live.people && (
+        <span className="inline-flex items-center gap-1.5">
+          <span>
+            {t.livePeople}{' '}
+            <strong className="num font-medium text-ink">
+              {fmtNum(lang, live.people.min)}–{fmtNum(lang, live.people.max)}
+              {t.peopleUnit}
+            </strong>
+          </span>
+          <span className="rounded bg-[#e3f5ec] px-1.5 py-px text-[11px] font-semibold text-[#0f7b6c]">
+            {translatePeopleLevel(lang, live.people.level)}
+          </span>
+        </span>
+      )}
+      <span className="text-[11px] text-ink-3">
         {t.asOf(`${stale ? md : ''}${formatClock(lang, live.updatedAt)}`)}
-      </p>
+      </span>
     </div>
   )
 }

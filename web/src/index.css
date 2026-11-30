@@ -1,37 +1,37 @@
 @import "tailwindcss";
 
-/* 방향: 차분한 · 정확한 · 산책하듯 여유로운 / 세계: 공원 안내판, 잔디, 주차 표지판 */
+/* 방향: Notion Calendar 레퍼런스 — 순백 바탕, #f6f5f4 벤토 블록, #191918 블랙 CTA, #0075de 노션 블루, #eb5757 코럴 포인트 */
 @theme {
   --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo",
     "Noto Sans KR", sans-serif;
 
-  /* 미색 중립 램프 */
-  --color-paper: #f6f5f0;
+  /* Notion 중립 램프 */
+  --color-paper: #ffffff;
   --color-surface: #ffffff;
-  --color-sunk: #efeee8;
-  --color-ink: #1c201d;
-  --color-ink-2: #565d57;
-  --color-ink-3: #868d87;
-  --color-line: rgb(28 32 29 / 0.08);
-  --color-line-strong: rgb(28 32 29 / 0.14);
+  --color-sunk: #f6f5f4;
+  --color-ink: #191918;
+  --color-ink-2: #615d59;
+  --color-ink-3: #918d89;
+  --color-line: rgb(0 0 0 / 0.07);
+  --color-line-strong: rgb(0 0 0 / 0.14);
 
-  /* 강조: 공원 녹색 하나, 혼잡 농도 4단계 */
-  --color-park: #2e6a4d;
-  --color-lv0: #dbe8df;
-  --color-lv1: #a7cbb4;
-  --color-lv2: #5d9a77;
-  --color-lv3: #c0663a;
+  /* Notion Calendar 강조색 · 혼잡 4단계 */
+  --color-park: #0075de;
+  --color-lv0: #d9efe2;
+  --color-lv1: #7bc49d;
+  --color-lv2: #f2a93b;
+  --color-lv3: #eb5757;
 
-  /* 시그니처: 안내판 남색 */
-  --color-sign: #1f2d4a;
-  --color-rain: #2f74b5;
-  --color-rain-soft: rgb(47 116 181 / 0.09);
-  --color-grass: #dcead3;
-  --color-hill: #bcd8ad;
-  --color-hill-line: #9fc68f;
-  --color-water: #cde2ef;
-  --color-paved: #edeae2;
-  --color-road: #dfdbd1;
+  /* 시그니처: Notion Black(#191918) · 블루 비 예보 */
+  --color-sign: #191918;
+  --color-rain: #2383e2;
+  --color-rain-soft: rgb(35 131 226 / 0.09);
+  --color-grass: #e5f3ea;
+  --color-hill: #cde6d6;
+  --color-hill-line: #b2d7c0;
+  --color-water: #d4e9fa;
+  --color-paved: #f6f5f4;
+  --color-road: #ecebe9;
 
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -41,10 +41,10 @@ html {
   color: var(--color-ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
-  word-break: keep-all; /* 한국어는 어절 단위로 줄바꿈 */
+  word-break: keep-all;
   overflow-wrap: anywhere;
   scroll-behavior: smooth;
-  scroll-padding-top: 72px;
+  scroll-padding-top: 76px;
 }
 
 body {
@@ -54,6 +54,18 @@ body {
 
 .num {
   font-variant-numeric: tabular-nums;
+}
+
+.notion-window {
+  border: 1px solid rgb(0 0 0 / 0.08);
+  box-shadow:
+    0 12px 36px rgb(0 0 0 / 0.07),
+    0 1px 3px rgb(0 0 0 / 0.04);
+}
+
+.notion-card {
+  border: 1px solid rgb(0 0 0 / 0.07);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.03);
 }
 
 :focus-visible {

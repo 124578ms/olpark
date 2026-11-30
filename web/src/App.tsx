@@ -4,6 +4,7 @@ import { Forecast } from './components/Forecast'
 import { Gates } from './components/Gates'
 import { ShowImpact } from './components/ShowImpact'
 import { ShowSchedule } from './components/ShowSchedule'
+import { NotionCalendarLogo } from './components/ui'
 import { LANG_OPTIONS, T, useLang, type Lang } from './lib/i18n'
 import {
   applyLiveCalibration,
@@ -44,6 +45,12 @@ export default function App() {
   const [live, setLive] = useState<Live | null>(null)
   const [useLiveCal, setUseLiveCal] = useState(true)
   const [venueId, setVenueId] = useState<VenueId>('all')
+  const [gatesMode, setGatesMode] = useState<'gates' | 'care'>('gates')
+
+  const openCareGuide = () => {
+    setGatesMode('care')
+    document.getElementById('gates')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
 
   const nav = useMemo(
     () => [
@@ -104,57 +111,43 @@ export default function App() {
   const bestGate = useMemo(() => (loads.length ? recommendGateForVenue(loads, venueId) : null), [loads, venueId])
 
   return (
-    <div className="min-h-screen">
-      <header className="sticky top-0 z-10 border-b border-line bg-paper/90 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-[1080px] items-center justify-between gap-2 px-4 sm:px-8">
-          <a href="#answer" className="inline-flex min-w-0 shrink-0 items-center gap-2 whitespace-nowrap text-[15px] font-semibold tracking-[-0.01em] sm:text-[16px]">
-            <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width={22} height={22} />
-            <span className="sm:hidden">{t.brandShort}</span>
-            <span className="hidden sm:inline">{t.brand}</span>
-          </a>
+    <div className="min-h-screen bg-paper text-ink">
+      {/* Notion Calendar 스타일 상단 네비게이션 */}
+      <header className="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur">
+        <div className="mx-auto flex h-[58px] max-w-[1200px] items-center justify-between gap-2 px-3 sm:px-6">
+          <div className="flex min-w-0 items-center gap-4 lg:gap-6">
+            <a
+              href="#answer"
+              className="inline-flex min-w-0 shrink-0 items-center gap-1.5 whitespace-nowrap text-[14px] font-bold tracking-[-0.02em] text-ink sm:gap-2 sm:text-[16px]"
+            >
+              <NotionCalendarLogo day={now.getDate()} size="sm" />
+              <span className="sm:hidden">{t.brandShort}</span>
+              <span className="hidden sm:inline">{t.brand}</span>
+            </a>
 
-          <div className="flex items-center gap-2 sm:gap-5">
-            <nav aria-label="Section navigation" className="flex gap-2 whitespace-nowrap text-[12px] text-ink-2 sm:gap-5 sm:text-[14px]">
+            <nav aria-label="Section navigation" className="hidden gap-1 whitespace-nowrap text-[14px] font-medium text-ink sm:flex">
               {nav.map((n) => (
-                <a key={n.href} href={n.href} className="transition-colors hover:text-ink">
-                  {'short' in n && n.short ? (
-                    <>
-                      <span className="sm:hidden">{n.short}</span>
-                      <span className="hidden sm:inline">{n.label}</span>
-                    </>
-                  ) : (
-                    n.label
-                  )}
+                <a key={n.href} href={n.href} className="rounded-[6px] px-2.5 py-1.5 transition-colors hover:bg-sunk">
+                  {n.label}
+                </a>
+              ))}
+            </nav>
+          </div>
+
+          <div className="flex items-center gap-1.5 sm:gap-2.5">
+            <nav aria-label="Mobile section navigation" className="flex gap-1.5 whitespace-nowrap text-[12px] font-medium text-ink-2 sm:hidden">
+              {nav.map((n) => (
+                <a key={n.href} href={n.href} className="rounded px-1 py-0.5 hover:bg-sunk hover:text-ink">
+                  {'short' in n && n.short ? n.short : n.label}
                 </a>
               ))}
             </nav>
 
-            {/* 데스크톱: 4개 국어 버튼 */}
-            <div className="hidden items-center rounded-lg border border-line bg-surface p-0.5 md:inline-flex" role="group" aria-label="Language">
-              {LANG_OPTIONS.map((o) => {
-                const active = lang === o.id
-                return (
-                  <button
-                    key={o.id}
-                    type="button"
-                    onClick={() => setLang(o.id)}
-                    aria-pressed={active}
-                    className={`rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
-                      active ? 'bg-ink text-paper' : 'text-ink-2 hover:text-ink'
-                    }`}
-                  >
-                    {o.label}
-                  </button>
-                )
-              })}
-            </div>
-
-            {/* 모바일: 컴팩트 언어 선택 */}
             <select
               aria-label="Language"
               value={lang}
               onChange={(e) => setLang(e.target.value as Lang)}
-              className="rounded-md border border-line bg-surface px-1.5 py-1 text-[11px] font-medium text-ink md:hidden"
+              className="rounded-[8px] border border-black/12 bg-white px-1.5 py-1 text-[11px] font-medium text-ink hover:bg-sunk sm:px-2 sm:py-1.5 sm:text-[12px]"
             >
               {LANG_OPTIONS.map((o) => (
                 <option key={o.id} value={o.id}>
@@ -162,13 +155,21 @@ export default function App() {
                 </option>
               ))}
             </select>
+
+            <button
+              type="button"
+              onClick={openCareGuide}
+              className="hidden items-center gap-1.5 rounded-[8px] bg-[#191918] px-3.5 py-1.5 text-[13px] font-medium text-white transition-colors hover:bg-[#31302e] md:inline-flex"
+            >
+              편의·응급 길안내
+            </button>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1080px] px-4 pb-24 sm:px-8">
-        {error && <p className="pt-16 text-ink-2">{error}</p>}
-        {!site && !error && <p className="pt-16 text-ink-3">{t.loading}</p>}
+      <main className="mx-auto max-w-[1024px] px-4 pb-28 sm:px-6">
+        {error && <p className="pt-16 text-center text-ink-2">{error}</p>}
+        {!site && !error && <p className="pt-16 text-center text-ink-3">{t.loading}</p>}
         {site && loads.length > 0 && bestGate && (
           <>
             <Forecast
@@ -200,6 +201,7 @@ export default function App() {
               liveCal={liveCal}
               useLiveCal={useLiveCal}
               onLiveCal={setUseLiveCal}
+              onOpenCare={openCareGuide}
             />
             {live?.events && (
               <ShowSchedule
@@ -210,7 +212,7 @@ export default function App() {
                   setDayOffset(n)
                   setHour(null)
                   setWithShow(null)
-                  document.getElementById('answer')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                  document.getElementById('forecast-window')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
                 }}
               />
             )}
@@ -222,6 +224,8 @@ export default function App() {
               venueId={venueId}
               onVenue={setVenueId}
               events={dayEvents}
+              mode={gatesMode}
+              onMode={setGatesMode}
             />
             <ShowImpact site={site} />
             <DataMethod site={site} />
@@ -229,9 +233,13 @@ export default function App() {
         )}
       </main>
 
-      <footer className="border-t border-line">
-        <div className="mx-auto flex max-w-[1080px] flex-col gap-2 px-4 py-8 text-[13px] text-ink-3 sm:px-8">
-          <p>{t.footerSource}</p>
+      <footer className="border-t border-line bg-white">
+        <div className="mx-auto flex max-w-[1024px] flex-col gap-3 px-4 py-10 text-[13px] text-ink-3 sm:px-6">
+          <div className="flex items-center gap-2 text-[14px] font-bold text-ink">
+            <NotionCalendarLogo day={now.getDate()} size="sm" />
+            <span>{t.brand}</span>
+          </div>
+          <p className="leading-relaxed">{t.footerSource}</p>
           <p>{t.footerComp}</p>
         </div>
       </footer>
