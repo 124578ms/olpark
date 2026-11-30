@@ -1,6 +1,7 @@
 import { motion } from 'motion/react'
 import { TEXT_SCALE_LABELS, type TextScale } from '../App'
 import { LANG_OPTIONS, useLang } from '../lib/i18n'
+import { CosmosBloomBackdrop } from './CosmosBloomBackdrop'
 
 interface StartScreenProps {
   textScale: TextScale
@@ -14,9 +15,11 @@ export function StartScreen({ textScale, onTextScale, onEnterMenu }: StartScreen
   const { lang, setLang } = useLang()
 
   return (
-    <div className="flex min-h-screen flex-col justify-between overflow-x-hidden bg-white px-4 py-5 text-[#1b6b4b] sm:px-6 sm:py-8">
+    <div className="relative flex min-h-screen flex-col justify-between overflow-hidden bg-white px-4 py-5 text-[#1b6b4b] sm:px-6 sm:py-8">
+      <CosmosBloomBackdrop />
+
       {/* Top bar: ONLY language & font size controls */}
-      <header className="mx-auto flex w-full max-w-[1040px] flex-wrap items-center justify-center gap-2 sm:justify-end">
+      <header className="relative z-10 mx-auto flex w-full max-w-[1040px] flex-wrap items-center justify-center gap-2 sm:justify-end">
         <div
           role="group"
           aria-label="언어 선택"
@@ -70,7 +73,7 @@ export function StartScreen({ textScale, onTextScale, onEnterMenu }: StartScreen
       </header>
 
       {/* Center hero: animated Deep Green headline + single CTA */}
-      <main className="mx-auto my-auto flex w-full max-w-[920px] flex-col items-center px-2 py-8 text-center">
+      <main className="relative z-10 mx-auto my-auto flex w-full max-w-[920px] flex-col items-center px-2 py-8 text-center">
         <h1 className="flex flex-col items-center gap-1.5 text-[30px] font-bold leading-[1.24] tracking-[-0.03em] text-[#1b6b4b] sm:gap-2 sm:text-[46px] lg:text-[56px]">
           <motion.span
             initial={{ opacity: 0, y: 18 }}
@@ -104,7 +107,7 @@ export function StartScreen({ textScale, onTextScale, onEnterMenu }: StartScreen
       </main>
 
       {/* Bottom spacer for optical vertical centering */}
-      <div aria-hidden="true" className="h-6 sm:h-10" />
+      <div aria-hidden="true" className="relative z-10 h-6 sm:h-10" />
     </div>
   )
 }

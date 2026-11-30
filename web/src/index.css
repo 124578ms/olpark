@@ -141,3 +141,17 @@ html[data-text-scale="3"] body {
 .route-dash {
   animation: route-flow 1.2s linear infinite;
 }
+
+@keyframes cosmos-sway {
+  0%, 100% {
+    transform: rotate(calc(var(--sway-deg, 2deg) * -1));
+  }
+  50% {
+    transform: rotate(var(--sway-deg, 2deg));
+  }
+}
+
+.cosmos-sway {
+  transform-box: view-box;
+  animation: cosmos-sway var(--sway-dur, 5.6s) ease-in-out var(--sway-delay, 0s) infinite;
+}
