@@ -49,7 +49,7 @@ export function ForecastChart({ site, values, hour, onHour, nowHour, withShow, a
   const plotW = W - PAD_L - PAD_R
   const plotH = H - PAD_T - PAD_B
   const step = plotW / hours.length
-  const barW = Math.min(26, step * (narrow ? 0.72 : 0.68))
+  const barW = Math.min(36, step * (narrow ? 0.72 : 0.68))
   const x = (h: number) => PAD_L + (h - OPEN_FROM) * step + (step - barW) / 2
   const y = (v: number) => PAD_T + plotH - (v / max) * plotH
 

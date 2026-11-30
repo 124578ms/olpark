@@ -78,19 +78,19 @@ function HeroStickers() {
   return (
     <div className="pointer-events-none absolute inset-0 hidden lg:block" aria-hidden>
       {/* 왼쪽 3개 파스텔 이벤트 스티커 */}
-      <NotionSticker tone="blue" className="absolute left-6 top-6">
+      <NotionSticker tone="blue" className="absolute left-8 top-6">
         <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.6">
           <rect x="3" y="4" width="18" height="14" rx="2" />
           <path d="M8 21h8M12 18v3M8 10h.01M16 10h.01M9 13.5c1.5 1 4.5 1 6 0" strokeLinecap="round" />
         </svg>
       </NotionSticker>
-      <NotionSticker tone="yellow" className="absolute left-20 top-36">
+      <NotionSticker tone="yellow" className="absolute left-28 top-36">
         <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.6">
           <circle cx="12" cy="12" r="9" />
           <path d="M3.6 9h16.8M3.6 15h16.8M12 3a13 13 0 0 0 0 18M12 3a13 13 0 0 1 0 18" />
         </svg>
       </NotionSticker>
-      <NotionSticker tone="red" className="absolute left-0 top-64">
+      <NotionSticker tone="red" className="absolute left-4 top-64">
         <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.6">
           <circle cx="12" cy="13" r="8" />
           <path d="M12 9v4l2.5 2M9 3h6" strokeLinecap="round" strokeLinejoin="round" />
@@ -98,19 +98,19 @@ function HeroStickers() {
       </NotionSticker>
 
       {/* 오른쪽 3개 파스텔 이벤트 스티커 */}
-      <NotionSticker tone="purple" className="absolute right-16 top-16">
+      <NotionSticker tone="purple" className="absolute right-28 top-16">
         <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.6">
           <path d="M5 7l2 2 3-3M5 13l2 2 3-3M13 8h6M13 14h6M13 19h6M5 19h2" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </NotionSticker>
-      <NotionSticker tone="teal" className="absolute right-0 top-8">
+      <NotionSticker tone="teal" className="absolute right-4 top-8">
         <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.6">
           <circle cx="6.5" cy="15.5" r="3.5" />
           <circle cx="17.5" cy="15.5" r="3.5" />
           <path d="M10 15.5h3l-2-6h3.5M14.5 9.5l3 6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </NotionSticker>
-      <NotionSticker tone="orange" className="absolute right-8 top-60">
+      <NotionSticker tone="orange" className="absolute right-12 top-60">
         <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.6">
           <path d="M12 21s-6.5-4.3-6.5-9.5a3.8 3.8 0 0 1 6.5-2.6A3.8 3.8 0 0 1 18.5 11.5C18.5 16.7 12 21 12 21Z" />
           <path d="M12 10v4M10 12h4" strokeLinecap="round" />
@@ -373,7 +373,7 @@ function DayStrip({
             aria-selected={on}
             aria-label={`${d.date.getMonth() + 1}/${d.date.getDate()}${holName ? ` ${holName}` : ''}${d.show ? ', show' : ''}${wet ? ', rain' : ''}`}
             onClick={() => onDay(i)}
-            className={`flex w-[58px] shrink-0 snap-start flex-col items-center rounded-[10px] border px-1 pb-1.5 pt-2 transition-colors ${
+            className={`flex w-[58px] shrink-0 snap-start flex-col items-center rounded-[10px] border px-1 pb-1.5 pt-2 transition-colors lg:w-auto lg:min-w-0 lg:flex-1 ${
               on
                 ? 'border-[#191918] bg-[#191918] text-white'
                 : 'border-line bg-white text-ink-2 hover:border-line-strong hover:bg-sunk hover:text-ink'

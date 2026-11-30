@@ -114,7 +114,7 @@ export default function App() {
     <div className="min-h-screen bg-paper text-ink">
       {/* Notion Calendar 스타일 상단 네비게이션 */}
       <header className="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-[58px] max-w-[1200px] items-center justify-between gap-2 px-3 sm:px-6">
+        <div className="mx-auto flex h-[58px] max-w-[1380px] items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-4 lg:gap-6">
             <a
               href="#answer"
@@ -167,7 +167,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1024px] px-4 pb-28 sm:px-6">
+      <main className="mx-auto max-w-[1320px] px-4 pb-28 sm:px-6 lg:px-8">
         {error && <p className="pt-16 text-center text-ink-2">{error}</p>}
         {!site && !error && <p className="pt-16 text-center text-ink-3">{t.loading}</p>}
         {site && loads.length > 0 && bestGate && (
@@ -234,7 +234,7 @@ export default function App() {
       </main>
 
       <footer className="border-t border-line bg-white">
-        <div className="mx-auto flex max-w-[1024px] flex-col gap-3 px-4 py-10 text-[13px] text-ink-3 sm:px-6">
+        <div className="mx-auto flex max-w-[1320px] flex-col gap-3 px-4 py-10 text-[13px] text-ink-3 sm:px-6 lg:px-8">
           <div className="flex items-center gap-2 text-[14px] font-bold text-ink">
             <NotionCalendarLogo day={now.getDate()} size="sm" />
             <span>{t.brand}</span>
