@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { DataMethod } from './components/DataMethod'
-import { Forecast } from './components/Forecast'
-import { Gates } from './components/Gates'
+import { Forecast, ForecastSummary } from './components/Forecast'
+import { Gates, type MapTab } from './components/Gates'
 import { ShowImpact } from './components/ShowImpact'
 import { ShowSchedule } from './components/ShowSchedule'
-import { NotionCalendarLogo } from './components/ui'
+import { OlparkLogo } from './components/ui'
+import type { UserLocation } from './lib/geo'
 import { LANG_OPTIONS, T, useLang, type Lang } from './lib/i18n'
 import {
   applyLiveCalibration,
@@ -45,23 +46,53 @@ export default function App() {
   const [live, setLive] = useState<Live | null>(null)
   const [useLiveCal, setUseLiveCal] = useState(true)
   const [venueId, setVenueId] = useState<VenueId>('all')
-  const [gatesMode, setGatesMode] = useState<'gates' | 'care'>('gates')
+  const [mapTab, setMapTab] = useState<MapTab>('gates')
 
-  const openCareGuide = () => {
-    setGatesMode('care')
-    document.getElementById('gates')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  // 실시간 GPS 상태 (상단 바 · 지도 위젯 공통 공유)
+  const [watching, setWatching] = useState(false)
+  const [userLoc, setUserLoc] = useState<UserLocation | null>(null)
+  const [locError, setLocError] = useState<string | null>(null)
+  const watchIdRef = useRef<number | null>(null)
+
+  const stopWatch = () => {
+    if (watchIdRef.current !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
+      navigator.geolocation.clearWatch(watchIdRef.current)
+      watchIdRef.current = null
+    }
+    setWatching(false)
   }
 
-  const nav = useMemo(
-    () => [
-      { href: '#answer', label: t.navForecast },
-      { href: '#schedule', label: t.navSchedule, short: t.navScheduleShort },
-      { href: '#gates', label: t.navGates, short: t.navGatesShort },
-      { href: '#shows', label: t.navShows, short: t.navShowsShort },
-      { href: '#method', label: t.navMethod },
-    ],
-    [t],
-  )
+  const toggleLocation = () => {
+    if (watching) {
+      stopWatch()
+      setUserLoc(null)
+      setLocError(null)
+      return
+    }
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setLocError(t.locUnsupported)
+      return
+    }
+    setLocError(null)
+    setWatching(true)
+    watchIdRef.current = navigator.geolocation.watchPosition(
+      (pos) => {
+        setLocError(null)
+        setUserLoc({
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          accuracy: pos.coords.accuracy,
+        })
+      },
+      (err) => {
+        setLocError(err.code === 1 ? t.locErr1 : err.code === 2 ? t.locErr2 : err.code === 3 ? t.locErr3 : t.locErrOther)
+        stopWatch()
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 },
+    )
+  }
+
+  useEffect(() => () => stopWatch(), [])
 
   useEffect(() => {
     loadSite().then(setSite, (e: Error) => setError(e.message))
@@ -110,44 +141,43 @@ export default function App() {
   const loads = useMemo(() => (site ? gateLoads(site, activeHour) : []), [site, activeHour])
   const bestGate = useMemo(() => (loads.length ? recommendGateForVenue(loads, venueId) : null), [loads, venueId])
 
+  const nav = [
+    { href: '#answer', label: '예보·지도', short: '예보' },
+    { href: '#schedule', label: '공연', short: '공연' },
+    { href: '#method', label: '검증·데이터', short: '검증' },
+  ]
+
   return (
     <div className="min-h-screen bg-paper text-ink">
-      {/* Notion Calendar 스타일 상단 네비게이션 */}
+      {/* 컴팩트 56px 상단 앱 바 */}
       <header className="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-[58px] max-w-[1380px] items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-4 lg:gap-6">
+        <div className="mx-auto flex h-[56px] max-w-[1320px] items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-4 lg:gap-6">
             <a
               href="#answer"
               className="inline-flex min-w-0 shrink-0 items-center gap-1.5 whitespace-nowrap text-[14px] font-bold tracking-[-0.02em] text-ink sm:gap-2 sm:text-[16px]"
             >
-              <NotionCalendarLogo day={now.getDate()} size="sm" />
+              <OlparkLogo day={now.getDate()} />
               <span className="sm:hidden">{t.brandShort}</span>
               <span className="hidden sm:inline">{t.brand}</span>
             </a>
 
-            <nav aria-label="Section navigation" className="hidden gap-1 whitespace-nowrap text-[14px] font-medium text-ink sm:flex">
+            <nav aria-label="Section navigation" className="flex gap-0.5 whitespace-nowrap text-[12px] font-medium text-ink-2 sm:gap-2 sm:text-[14px]">
               {nav.map((n) => (
-                <a key={n.href} href={n.href} className="rounded-[6px] px-2.5 py-1.5 transition-colors hover:bg-sunk">
-                  {n.label}
+                <a key={n.href} href={n.href} className="rounded-[8px] px-1.5 py-1 transition-colors hover:bg-sunk hover:text-ink sm:px-2.5">
+                  <span className="sm:hidden">{n.short}</span>
+                  <span className="hidden sm:inline">{n.label}</span>
                 </a>
               ))}
             </nav>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2.5">
-            <nav aria-label="Mobile section navigation" className="flex gap-1.5 whitespace-nowrap text-[12px] font-medium text-ink-2 sm:hidden">
-              {nav.map((n) => (
-                <a key={n.href} href={n.href} className="rounded px-1 py-0.5 hover:bg-sunk hover:text-ink">
-                  {'short' in n && n.short ? n.short : n.label}
-                </a>
-              ))}
-            </nav>
-
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <select
               aria-label="Language"
               value={lang}
               onChange={(e) => setLang(e.target.value as Lang)}
-              className="rounded-[8px] border border-black/12 bg-white px-1.5 py-1 text-[11px] font-medium text-ink hover:bg-sunk sm:px-2 sm:py-1.5 sm:text-[12px]"
+              className="rounded-[8px] border border-line-strong bg-white px-1 py-1 text-[11px] font-medium text-ink-2 hover:bg-sunk sm:px-2 sm:py-1.5 sm:text-[12px]"
             >
               {LANG_OPTIONS.map((o) => (
                 <option key={o.id} value={o.id}>
@@ -158,87 +188,123 @@ export default function App() {
 
             <button
               type="button"
-              onClick={openCareGuide}
-              className="hidden items-center gap-1.5 rounded-[8px] bg-[#191918] px-3.5 py-1.5 text-[13px] font-medium text-white transition-colors hover:bg-[#31302e] md:inline-flex"
+              onClick={toggleLocation}
+              aria-pressed={watching}
+              className={`inline-flex items-center gap-1 whitespace-nowrap rounded-[10px] px-2 py-1 text-[11.5px] font-semibold transition-colors sm:gap-1.5 sm:px-3.5 sm:py-1.5 sm:text-[13px] ${
+                watching
+                  ? 'bg-[#3182f6] text-white'
+                  : 'bg-[#e8f5ee] text-[#1b6b4b] hover:bg-[#d7eee2]'
+              }`}
             >
-              편의·응급 길안내
+              <span
+                className={`h-2 w-2 rounded-full ${watching ? 'animate-pulse bg-white' : 'bg-[#1b6b4b]'}`}
+                aria-hidden
+              />
+              <span className="sm:hidden">{watching ? (userLoc ? '추적 중' : '찾는 중') : '내 위치'}</span>
+              <span className="hidden sm:inline">{watching ? (userLoc ? t.locTracking : t.locFinding) : t.locWatch}</span>
             </button>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1320px] px-4 pb-28 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-[1320px] px-3.5 py-4 pb-16 sm:px-6 sm:py-6 lg:px-8">
         {error && <p className="pt-16 text-center text-ink-2">{error}</p>}
         {!site && !error && <p className="pt-16 text-center text-ink-3">{t.loading}</p>}
         {site && loads.length > 0 && bestGate && (
           <>
-            <Forecast
-              site={site}
+            {/* Row 1: 풀폭 컴팩트 오늘의 답 + 실시간 요약 카드 */}
+            <ForecastSummary
               date={date}
               dayOffset={dayOffset}
-              onDay={(n) => {
-                setDayOffset(n)
-                setHour(null)
-                setWithShow(null)
-              }}
-              withShow={showOn}
-              onShow={setWithShow}
-              events={dayEvents}
-              showPlan={showPlan}
-              rainHours={rainHours}
-              rainCoarse={rain.coarse}
-              pops={pops}
-              days={days}
-              holiday={holiday}
-              holidayFx={holidayFx}
               values={values}
               hour={activeHour}
-              onHour={setHour}
               now={now}
               nowHour={now.getHours()}
               gate={bestGate}
               live={live}
-              liveCal={liveCal}
-              useLiveCal={useLiveCal}
-              onLiveCal={setUseLiveCal}
-              onOpenCare={openCareGuide}
+              events={dayEvents}
             />
-            {live?.events && (
-              <ShowSchedule
-                events={live.events}
-                holidays={live.holidays ?? null}
-                now={now}
-                onPick={(n) => {
+
+            {/* Row 2: 핵심 2열 대시보드 (좌 58% 예보 그래프 · 우 42% 지도 & 1탭 길안내) */}
+            <div className="mt-4 grid items-start gap-4 lg:grid-cols-[1.38fr_1fr]">
+              <Forecast
+                site={site}
+                date={date}
+                dayOffset={dayOffset}
+                onDay={(n) => {
                   setDayOffset(n)
                   setHour(null)
                   setWithShow(null)
-                  document.getElementById('forecast-window')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
                 }}
+                withShow={showOn}
+                onShow={setWithShow}
+                events={dayEvents}
+                showPlan={showPlan}
+                rainHours={rainHours}
+                rainCoarse={rain.coarse}
+                pops={pops}
+                days={days}
+                holiday={holiday}
+                holidayFx={holidayFx}
+                values={values}
+                hour={activeHour}
+                onHour={setHour}
+                nowHour={now.getHours()}
+                live={live}
+                liveCal={liveCal}
+                useLiveCal={useLiveCal}
+                onLiveCal={setUseLiveCal}
               />
-            )}
-            <Gates
-              loads={loads}
-              hour={activeHour}
-              best={bestGate}
-              rows={site.source.rows}
-              venueId={venueId}
-              onVenue={setVenueId}
-              events={dayEvents}
-              mode={gatesMode}
-              onMode={setGatesMode}
-            />
-            <ShowImpact site={site} />
-            <DataMethod site={site} />
+
+              <Gates
+                loads={loads}
+                hour={activeHour}
+                best={bestGate}
+                rows={site.source.rows}
+                venueId={venueId}
+                onVenue={setVenueId}
+                events={dayEvents}
+                mapTab={mapTab}
+                onMapTab={setMapTab}
+                userLoc={userLoc}
+                watching={watching}
+                locError={locError}
+                onToggleLocation={toggleLocation}
+              />
+            </div>
+
+            {/* Row 3: 2열 공연 달력 + 공연 영향 */}
+            <div className="mt-4 grid items-start gap-4 lg:grid-cols-[1.38fr_1fr]">
+              {live?.events ? (
+                <ShowSchedule
+                  events={live.events}
+                  holidays={live.holidays ?? null}
+                  now={now}
+                  onPick={(n) => {
+                    setDayOffset(n)
+                    setHour(null)
+                    setWithShow(null)
+                    document.getElementById('forecast-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                  }}
+                />
+              ) : (
+                <div />
+              )}
+
+              <ShowImpact site={site} />
+            </div>
+
+            {/* Row 4: 접기/펼치기 데이터·검증 배너 */}
+            <div className="mt-4">
+              <DataMethod site={site} />
+            </div>
           </>
         )}
       </main>
 
-      <footer className="border-t border-line bg-white">
-        <div className="mx-auto flex max-w-[1320px] flex-col gap-3 px-4 py-10 text-[13px] text-ink-3 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-2 text-[14px] font-bold text-ink">
-            <NotionCalendarLogo day={now.getDate()} size="sm" />
-            <span>{t.brand}</span>
-          </div>
+      <footer className="mx-auto max-w-[1320px] px-4 pb-12 text-[12px] text-ink-3 sm:px-6 lg:px-8">
+        <div className="flex flex-col gap-1 border-t border-line pt-6">
+          <p className="font-semibold text-ink-2">{t.brand}</p>
           <p className="leading-relaxed">{t.footerSource}</p>
           <p>{t.footerComp}</p>
         </div>

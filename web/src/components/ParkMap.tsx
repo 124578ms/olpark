@@ -249,8 +249,8 @@ export function ParkMap({
               cx={p.x}
               cy={p.y}
               r={r}
-              fill={isBest ? 'var(--color-sign)' : 'var(--color-lv2)'}
-              opacity={isCare ? 0.06 : isBest ? 0.3 : dimmed ? 0.08 : 0.22}
+              fill={isBest ? '#1b6b4b' : 'var(--color-lv1)'}
+              opacity={isCare ? 0.06 : isBest ? 0.32 : dimmed ? 0.08 : 0.24}
             />
           )
         })}
@@ -265,12 +265,12 @@ export function ParkMap({
               strokeWidth={10}
               strokeLinecap="round"
               strokeLinejoin="round"
-              opacity={0.92}
+              opacity={0.94}
             />
             <polyline
               points={polyPoints}
               fill="none"
-              stroke="#0075de"
+              stroke="#3182f6"
               strokeWidth={5.5}
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -278,7 +278,7 @@ export function ParkMap({
               className="route-dash"
             />
             {routePoints.slice(1, -1).map((pt, i) => (
-              <circle key={i} cx={pt.x} cy={pt.y} r={4.5} fill="#ffffff" stroke="#0075de" strokeWidth={2.5} />
+              <circle key={i} cx={pt.x} cy={pt.y} r={4.5} fill="#ffffff" stroke="#3182f6" strokeWidth={2.5} />
             ))}
           </g>
         )}
@@ -286,15 +286,15 @@ export function ParkMap({
         {/* 실시간 내 위치 점 (공원 안) 또는 방향 화살표 (공원 밖) */}
         {proj && proj.inside && (
           <g transform={`translate(${proj.x} ${proj.y})`} pointerEvents="none">
-            <circle r={18} fill={isDemoLoc ? '#d97706' : '#0075de'} className="loc-halo" />
-            <circle r={11} fill={isDemoLoc ? '#d97706' : '#0075de'} stroke="#ffffff" strokeWidth="4" />
+            <circle r={18} fill={isDemoLoc ? '#f59e0b' : '#3182f6'} className="loc-halo" />
+            <circle r={11} fill={isDemoLoc ? '#f59e0b' : '#3182f6'} stroke="#ffffff" strokeWidth="4" />
           </g>
         )}
         {proj && !proj.inside && (
           <g transform={`translate(${proj.edgeX} ${proj.edgeY})`} pointerEvents="none">
-            <circle r={20} fill="#0075de" opacity="0.16" />
+            <circle r={20} fill="#3182f6" opacity="0.16" />
             <g transform={`rotate(${proj.angleDeg})`}>
-              <circle r={14} fill="#0075de" stroke="#ffffff" strokeWidth="3" />
+              <circle r={14} fill="#3182f6" stroke="#ffffff" strokeWidth="3" />
               <path d="M-4 -5 L6 0 L-4 5 L-1.5 0 Z" fill="#ffffff" />
             </g>
           </g>
@@ -312,7 +312,7 @@ export function ParkMap({
         >
           <span
             className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold text-white shadow-sm ${
-              isDemoLoc ? 'bg-[#d97706]' : 'bg-[#0075de]'
+              isDemoLoc ? 'bg-[#d97706]' : 'bg-[#3182f6]'
             }`}
           >
             {proj.inside ? t.mapMyLoc : t.mapMyDir(formatDistance(proj.centerDistM))}
@@ -383,17 +383,17 @@ export function ParkMap({
             style={{ left: `${(p.x / W) * 100}%`, top: `${(p.y / H) * 100}%` }}
           >
             {isBest && (
-              <span className="mb-0.5 rounded-[5px] bg-sign px-1.5 py-px text-[10px] font-semibold text-white sm:text-[11px]">
+              <span className="mb-0.5 rounded-[5px] bg-[#1b6b4b] px-1.5 py-px text-[10px] font-semibold text-white sm:text-[11px]">
                 {t.mapRecBadge}
               </span>
             )}
             <span
               className={`inline-flex items-baseline gap-1 whitespace-nowrap rounded-md border shadow-[0_1px_2px_rgb(0_0_0/0.12)] ${
                 isCare
-                  ? 'border-sign/25 bg-surface/90 px-1.5 py-0.5 text-[10px] font-medium text-sign'
+                  ? 'border-black/15 bg-surface/90 px-1.5 py-0.5 text-[10px] font-medium text-ink-2'
                   : isBest
-                    ? 'border-sign bg-sign px-1.5 py-0.5 text-[11px] font-semibold text-white sm:px-2 sm:py-1 sm:text-[13px]'
-                    : 'border-sign/30 bg-surface px-1.5 py-0.5 text-[11px] font-semibold text-sign sm:px-2 sm:py-1 sm:text-[13px]'
+                    ? 'border-[#1b6b4b] bg-[#1b6b4b] px-1.5 py-0.5 text-[11px] font-semibold text-white sm:px-2 sm:py-1 sm:text-[13px]'
+                    : 'border-black/15 bg-surface px-1.5 py-0.5 text-[11px] font-semibold text-ink sm:px-2 sm:py-1 sm:text-[13px]'
               }`}
             >
               <span>

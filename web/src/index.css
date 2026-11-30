@@ -1,37 +1,38 @@
 @import "tailwindcss";
 
-/* 방향: Notion Calendar 레퍼런스 — 순백 바탕, #f6f5f4 벤토 블록, #191918 블랙 CTA, #0075de 노션 블루, #eb5757 코럴 포인트 */
+/* 방향: 토스(Toss) 대시보드 · 카카오맵 1탭 유틸리티 · 올림픽공원 딥그린(#1b6b4b) 아이덴티티 */
 @theme {
   --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo",
     "Noto Sans KR", sans-serif;
 
-  /* Notion 중립 램프 */
-  --color-paper: #ffffff;
+  /* Toss 쿨그레이 바탕 · 순백 위젯 카드 */
+  --color-paper: #f2f4f6;
   --color-surface: #ffffff;
-  --color-sunk: #f6f5f4;
-  --color-ink: #191918;
-  --color-ink-2: #615d59;
-  --color-ink-3: #918d89;
-  --color-line: rgb(0 0 0 / 0.07);
-  --color-line-strong: rgb(0 0 0 / 0.14);
+  --color-sunk: #f2f4f6;
+  --color-ink: #191f28;
+  --color-ink-2: #4e5968;
+  --color-ink-3: #8b95a1;
+  --color-line: rgb(25 31 40 / 0.06);
+  --color-line-strong: rgb(25 31 40 / 0.12);
 
-  /* Notion Calendar 강조색 · 혼잡 4단계 */
-  --color-park: #0075de;
-  --color-lv0: #d9efe2;
-  --color-lv1: #7bc49d;
-  --color-lv2: #f2a93b;
-  --color-lv3: #eb5757;
+  /* 브랜드 딥그린 + 직관적 4단계 신호등 혼잡 색 */
+  --color-park: #1b6b4b;
+  --color-park-soft: #e8f5ee;
+  --color-sign: #191f28;
+  --color-lv0: #c8e6d5;
+  --color-lv1: #34a874;
+  --color-lv2: #f59e0b;
+  --color-lv3: #f04452;
 
-  /* 시그니처: Notion Black(#191918) · 블루 비 예보 */
-  --color-sign: #191918;
-  --color-rain: #2383e2;
-  --color-rain-soft: rgb(35 131 226 / 0.09);
-  --color-grass: #e5f3ea;
-  --color-hill: #cde6d6;
-  --color-hill-line: #b2d7c0;
-  --color-water: #d4e9fa;
-  --color-paved: #f6f5f4;
-  --color-road: #ecebe9;
+  /* 실시간 GPS·경로·비 = Toss Blue */
+  --color-rain: #3182f6;
+  --color-rain-soft: rgb(49 130 246 / 0.09);
+  --color-grass: #e3f2ea;
+  --color-hill: #c8e5d4;
+  --color-hill-line: #a9d3bb;
+  --color-water: #d4e8fd;
+  --color-paved: #f5f6f8;
+  --color-road: #e8ecef;
 
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -44,7 +45,7 @@ html {
   word-break: keep-all;
   overflow-wrap: anywhere;
   scroll-behavior: smooth;
-  scroll-padding-top: 76px;
+  scroll-padding-top: 72px;
 }
 
 body {
@@ -56,16 +57,11 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-.notion-window {
-  border: 1px solid rgb(0 0 0 / 0.08);
-  box-shadow:
-    0 12px 36px rgb(0 0 0 / 0.07),
-    0 1px 3px rgb(0 0 0 / 0.04);
-}
-
-.notion-card {
-  border: 1px solid rgb(0 0 0 / 0.07);
-  box-shadow: 0 2px 10px rgb(0 0 0 / 0.03);
+.toss-card {
+  background: #ffffff;
+  border-radius: 20px;
+  border: 1px solid rgb(25 31 40 / 0.04);
+  box-shadow: 0 2px 12px rgb(25 31 40 / 0.03);
 }
 
 :focus-visible {
