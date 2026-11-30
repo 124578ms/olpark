@@ -5,6 +5,7 @@ import { Forecast, ForecastSummary } from './components/Forecast'
 import { Gates } from './components/Gates'
 import { ShowImpact } from './components/ShowImpact'
 import { ShowSchedule } from './components/ShowSchedule'
+import { GuideMenuScreen } from './components/GuideMenuScreen'
 import { StartScreen } from './components/StartScreen'
 import { OlparkLogo } from './components/ui'
 import type { FacilityFilter } from './lib/facilities'
@@ -37,8 +38,8 @@ import {
   type VenueId,
 } from './lib/model'
 
-type AppView = 'home' | 'forecast' | 'shows' | 'care' | 'method'
-type ActiveView = Exclude<AppView, 'home'>
+type AppView = 'home' | 'menu' | 'forecast' | 'shows' | 'care' | 'method'
+type ActiveView = Exclude<AppView, 'home' | 'menu'>
 
 export type TextScale = 0 | 1 | 2 | 3
 export const TEXT_SCALE_LABELS = ['기본', '크게', '더 크게', '아주 크게'] as const
@@ -186,12 +187,29 @@ export default function App() {
   if (view === 'home') {
     return (
       <StartScreen
+        textScale={textScale}
+        onTextScale={setTextScale}
+        onEnterMenu={() => {
+          setView('menu')
+          if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' })
+        }}
+      />
+    )
+  }
+
+  if (view === 'menu') {
+    return (
+      <GuideMenuScreen
         now={now}
         live={live}
         validationDays={site?.validation?.days ?? null}
         withinOnePct={site?.validation ? Math.round(site.validation.full.withinOneLevel * 100) : null}
         textScale={textScale}
         onTextScale={setTextScale}
+        onBackHome={() => {
+          setView('home')
+          if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' })
+        }}
         onEnter={enterView}
       />
     )
@@ -206,15 +224,15 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-paper text-ink">
-      {/* 컴팩트 56px 상단 앱 바: 홈 복귀 로고 + 4개 집중 뷰 탭 + 가+ + 언어 + 내 위치 */}
+      {/* 컴팩트 56px 상단 앱 바: 안내 선택 복귀 로고 + 4개 집중 뷰 탭 + 가+ + 언어 + 내 위치 */}
       <header className="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur">
         <div className="mx-auto flex h-[56px] max-w-[1320px] items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-2 sm:gap-4 lg:gap-6">
             <button
               type="button"
-              onClick={() => setView('home')}
-              aria-label="처음 화면으로"
-              title="처음 화면으로"
+              onClick={() => setView('menu')}
+              aria-label="안내 선택 화면으로"
+              title="안내 선택 화면으로"
               className="inline-flex min-w-0 shrink-0 items-center gap-2 rounded-[8px] px-1 py-0.5 text-[15px] font-bold tracking-[-0.02em] text-ink transition-colors hover:bg-sunk sm:text-[16px]"
             >
               <OlparkLogo day={now.getDate()} />
