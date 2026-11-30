@@ -49,7 +49,7 @@ export default function App() {
     () => [
       { href: '#answer', label: t.navForecast },
       { href: '#schedule', label: t.navSchedule, short: t.navScheduleShort },
-      { href: '#gates', label: t.navGates },
+      { href: '#gates', label: t.navGates, short: t.navGatesShort },
       { href: '#shows', label: t.navShows, short: t.navShowsShort },
       { href: '#method', label: t.navMethod },
     ],
@@ -109,11 +109,12 @@ export default function App() {
         <div className="mx-auto flex h-14 max-w-[1080px] items-center justify-between gap-2 px-4 sm:px-8">
           <a href="#answer" className="inline-flex min-w-0 shrink-0 items-center gap-2 whitespace-nowrap text-[15px] font-semibold tracking-[-0.01em] sm:text-[16px]">
             <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width={22} height={22} />
-            <span className="truncate max-w-[130px] sm:max-w-none">{t.brand}</span>
+            <span className="sm:hidden">{t.brandShort}</span>
+            <span className="hidden sm:inline">{t.brand}</span>
           </a>
 
-          <div className="flex items-center gap-2.5 sm:gap-5">
-            <nav aria-label="Section navigation" className="flex gap-2.5 whitespace-nowrap text-[12px] text-ink-2 sm:gap-5 sm:text-[14px]">
+          <div className="flex items-center gap-2 sm:gap-5">
+            <nav aria-label="Section navigation" className="flex gap-2 whitespace-nowrap text-[12px] text-ink-2 sm:gap-5 sm:text-[14px]">
               {nav.map((n) => (
                 <a key={n.href} href={n.href} className="transition-colors hover:text-ink">
                   {'short' in n && n.short ? (

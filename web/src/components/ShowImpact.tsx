@@ -38,11 +38,11 @@ export function ShowImpact({ site }: { site: SiteData }) {
                     <span className="truncate text-ink">{s.name}</span>
                     {s.with.length > 0 && <span className="shrink-0 text-[12px] text-ink-3">{t.showsAndOthers(s.with.length)}</span>}
                   </span>
-                  <span className="mt-1 flex items-center gap-3">
-                    <span className="h-1 flex-1 rounded-full bg-sunk">
+                  <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="h-1 min-w-[48px] flex-1 rounded-full bg-sunk">
                       <span className="block h-full rounded-full bg-lv2" style={{ width: `${((s.uplift ?? 0) / max) * 100}%` }} />
                     </span>
-                    <span className="num shrink-0 text-[12px] text-ink-3">
+                    <span className="num text-[12px] text-ink-3">
                       {s.dates.map((iso) => formatMd(lang, new Date(`${iso}T00:00:00`))).join(', ')} · {t.showsAud(fmtNum(lang, s.audience))}
                     </span>
                   </span>

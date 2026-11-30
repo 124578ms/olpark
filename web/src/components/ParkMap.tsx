@@ -1,3 +1,4 @@
+import { FACILITY_CAT_META, type Facility, type FacilityCategory, type FacilityFilter } from '../lib/facilities'
 import { formatDistance, projectUserLocation, type UserLocation } from '../lib/geo'
 import { T, gateMapLabel, gateShort, translatePlace, useLang } from '../lib/i18n'
 import type { GateLoad } from '../lib/model'
@@ -72,24 +73,74 @@ function Venue({ v, label, active }: { v: (typeof VENUES)[number]; label: string
   )
 }
 
+function PinIcon({ cat }: { cat: FacilityCategory }) {
+  if (cat === 'emergency') {
+    return (
+      <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" aria-hidden>
+        <path d="M6.5 2.5h3v4h4v3h-4v4h-3v-4h-4v-3h4z" fill="currentColor" />
+      </svg>
+    )
+  }
+  if (cat === 'nursing') {
+    return (
+      <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" aria-hidden>
+        <path
+          d="M8 13.4s-4.7-3-4.7-6.3A2.7 2.7 0 0 1 8 5.2a2.7 2.7 0 0 1 4.7 1.9c0 3.3-4.7 6.3-4.7 6.3Z"
+          fill="currentColor"
+        />
+      </svg>
+    )
+  }
+  if (cat === 'wheelchair') {
+    return (
+      <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" aria-hidden>
+        <circle cx="8" cy="3.2" r="1.3" fill="currentColor" />
+        <path d="M7.5 5.4v3.4h3.2l1.3 3.2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M9.6 10.6a3 3 0 1 1-4.3-2.7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      </svg>
+    )
+  }
+  return (
+    <span className="text-[9px] font-bold tracking-tighter leading-none" aria-hidden>
+      WC
+    </span>
+  )
+}
+
 export function ParkMap({
   loads,
   best,
   highlightVenue = null,
   nearGates = null,
   userLoc = null,
+  mode = 'gates',
+  careFilter = 'all',
+  facilities = [],
+  selectedFacilityId = null,
+  onSelectFacility,
+  routePoints = null,
+  isDemoLoc = false,
 }: {
   loads: GateLoad[]
   best: GateLoad
   highlightVenue?: string | null
   nearGates?: string[] | null
   userLoc?: UserLocation | null
+  mode?: 'gates' | 'care'
+  careFilter?: FacilityFilter
+  facilities?: Facility[]
+  selectedFacilityId?: string | null
+  onSelectFacility?: (id: string) => void
+  routePoints?: { x: number; y: number }[] | null
+  isDemoLoc?: boolean
 }) {
   const { lang } = useLang()
   const t = T[lang]
   const share = Object.fromEntries(loads.map((g) => [g.gate, g.share]))
   const maxShare = Math.max(...loads.map((g) => g.share))
   const proj = userLoc ? projectUserLocation(userLoc.lat, userLoc.lng) : null
+  const polyPoints = routePoints && routePoints.length >= 2 ? routePoints.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ') : null
+  const isCare = mode === 'care'
   return (
     <div className="relative">
       <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label={t.mapAria}>
@@ -190,8 +241,8 @@ export function ParkMap({
         {/* 출입문 자리: 이용 비율만큼 퍼지는 원 */}
         {Object.entries(GATES).map(([g, p]) => {
           const r = 22 + ((share[g] ?? 0) / maxShare) * 46
-          const isBest = g === best.gate
-          const dimmed = nearGates && !nearGates.includes(g)
+          const isBest = !isCare && g === best.gate
+          const dimmed = isCare || (nearGates && !nearGates.includes(g))
           return (
             <circle
               key={g}
@@ -199,16 +250,44 @@ export function ParkMap({
               cy={p.y}
               r={r}
               fill={isBest ? 'var(--color-sign)' : 'var(--color-lv2)'}
-              opacity={isBest ? 0.3 : dimmed ? 0.08 : 0.22}
+              opacity={isCare ? 0.06 : isBest ? 0.3 : dimmed ? 0.08 : 0.22}
             />
           )
         })}
 
+        {/* 공원 안 도보 길 안내 경로 */}
+        {isCare && polyPoints && routePoints && (
+          <g pointerEvents="none">
+            <polyline
+              points={polyPoints}
+              fill="none"
+              stroke="#ffffff"
+              strokeWidth={10}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              opacity={0.92}
+            />
+            <polyline
+              points={polyPoints}
+              fill="none"
+              stroke="#2563eb"
+              strokeWidth={5.5}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeDasharray="10 8"
+              className="route-dash"
+            />
+            {routePoints.slice(1, -1).map((pt, i) => (
+              <circle key={i} cx={pt.x} cy={pt.y} r={4.5} fill="#ffffff" stroke="#2563eb" strokeWidth={2.5} />
+            ))}
+          </g>
+        )}
+
         {/* 실시간 내 위치 점 (공원 안) 또는 방향 화살표 (공원 밖) */}
         {proj && proj.inside && (
           <g transform={`translate(${proj.x} ${proj.y})`} pointerEvents="none">
-            <circle r={18} fill="#2563eb" className="loc-halo" />
-            <circle r={11} fill="#2563eb" stroke="#ffffff" strokeWidth="4" />
+            <circle r={18} fill={isDemoLoc ? '#d97706' : '#2563eb'} className="loc-halo" />
+            <circle r={11} fill={isDemoLoc ? '#d97706' : '#2563eb'} stroke="#ffffff" strokeWidth="4" />
           </g>
         )}
         {proj && !proj.inside && (
@@ -225,26 +304,82 @@ export function ParkMap({
       {/* 내 위치 말풍선 */}
       {proj && (
         <div
-          className="pointer-events-none absolute -translate-x-1/2 -translate-y-full"
+          className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-full"
           style={{
             left: `${Math.min(86, Math.max(14, ((proj.inside ? proj.x : proj.edgeX) / W) * 100))}%`,
             top: `${Math.min(92, Math.max(12, (((proj.inside ? proj.y : proj.edgeY) - 22) / H) * 100))}%`,
           }}
         >
-          <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[#2563eb] px-2 py-0.5 text-[11px] font-semibold text-white shadow-sm">
+          <span
+            className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold text-white shadow-sm ${
+              isDemoLoc ? 'bg-[#d97706]' : 'bg-[#2563eb]'
+            }`}
+          >
             {proj.inside ? t.mapMyLoc : t.mapMyDir(formatDistance(proj.centerDistM))}
           </span>
         </div>
       )}
 
+      {/* 편의·응급시설 핀 (시설 모드일 때 표시) */}
+      {isCare &&
+        facilities.map((f) => {
+          const active = f.id === selectedFacilityId
+          const pinCat = careFilter !== 'all' ? careFilter : f.primary
+          const meta = FACILITY_CAT_META[pinCat]
+          return (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => onSelectFacility?.(f.id)}
+              aria-label={f.text[lang].name}
+              aria-pressed={active}
+              style={{
+                left: `${(f.x / W) * 100}%`,
+                top: `${(f.y / H) * 100}%`,
+                backgroundColor: meta.color,
+              }}
+              className={`absolute flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white text-white shadow-md transition-transform sm:h-7 sm:w-7 ${
+                active ? 'z-30 scale-125 ring-4 ring-[#2563eb]/35' : 'z-10 hover:z-20 hover:scale-110'
+              }`}
+            >
+              <PinIcon cat={pinCat} />
+            </button>
+          )
+        })}
+
+      {/* 선택된 시설 라벨 말풍선 */}
+      {isCare &&
+        selectedFacilityId &&
+        (() => {
+          const sel = facilities.find((f) => f.id === selectedFacilityId)
+          if (!sel) return null
+          const above = sel.y > 140
+          return (
+            <div
+              className={`pointer-events-none absolute z-30 -translate-x-1/2 ${above ? '-translate-y-full' : ''}`}
+              style={{
+                left: `${Math.min(82, Math.max(18, (sel.x / W) * 100))}%`,
+                top: `${Math.min(92, Math.max(8, ((sel.y + (above ? -24 : 26)) / H) * 100))}%`,
+              }}
+            >
+              <span className="inline-flex max-w-[180px] items-center gap-1 truncate rounded-full border border-line-strong bg-ink px-2.5 py-0.5 text-[11px] font-semibold text-paper shadow-md sm:max-w-[230px]">
+                <span className="text-[10px] opacity-75">{t.mapGoalBadge}</span>
+                <span className="truncate">{sel.text[lang].name}</span>
+              </span>
+            </div>
+          )
+        })()}
+
       {/* 출입문 표지 */}
       {Object.entries(GATES).map(([g, p]) => {
-        const isBest = g === best.gate
+        const isBest = !isCare && g === best.gate
         const s = share[g]
         return (
           <div
             key={g}
-            className="pointer-events-none absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center"
+            className={`pointer-events-none absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center ${
+              isCare ? 'opacity-55' : ''
+            }`}
             style={{ left: `${(p.x / W) * 100}%`, top: `${(p.y / H) * 100}%` }}
           >
             {isBest && (
@@ -253,15 +388,19 @@ export function ParkMap({
               </span>
             )}
             <span
-              className={`inline-flex items-baseline gap-1 whitespace-nowrap rounded-md border px-1.5 py-0.5 text-[11px] font-semibold shadow-[0_1px_2px_rgb(0_0_0/0.12)] sm:px-2 sm:py-1 sm:text-[13px] ${
-                isBest ? 'border-sign bg-sign text-white' : 'border-sign/30 bg-surface text-sign'
+              className={`inline-flex items-baseline gap-1 whitespace-nowrap rounded-md border shadow-[0_1px_2px_rgb(0_0_0/0.12)] ${
+                isCare
+                  ? 'border-sign/25 bg-surface/90 px-1.5 py-0.5 text-[10px] font-medium text-sign'
+                  : isBest
+                    ? 'border-sign bg-sign px-1.5 py-0.5 text-[11px] font-semibold text-white sm:px-2 sm:py-1 sm:text-[13px]'
+                    : 'border-sign/30 bg-surface px-1.5 py-0.5 text-[11px] font-semibold text-sign sm:px-2 sm:py-1 sm:text-[13px]'
               }`}
             >
               <span>
                 <span className="sm:hidden">{gateShort(lang, g)}</span>
                 <span className="hidden sm:inline">{gateMapLabel(lang, g)}</span>
               </span>
-              {s !== undefined && (
+              {!isCare && s !== undefined && (
                 <span className={`num hidden text-[11px] font-medium sm:inline ${isBest ? 'text-white/75' : 'text-ink-3'}`}>
                   {Math.round(s * 100)}%
                 </span>

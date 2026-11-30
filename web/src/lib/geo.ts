@@ -41,6 +41,24 @@ export function projectToMap(lat: number, lng: number): { x: number; y: number }
   }
 }
 
+export function unprojectFromMap(x: number, y: number): { lat: number; lng: number } {
+  const dx = x - 446.533
+  const dy = y - 487.817
+  const det = -49273.871 * -24820.041 - 54929.221 * -39528.33
+  const dlat = (-24820.041 * dx - 54929.221 * dy) / det
+  const dlng = (39528.33 * dx - 49273.871 * dy) / det
+  return { lat: LAT0 + dlat, lng: LNG0 + dlng }
+}
+
+export type Octant = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7
+
+export function bearingOctant(lat1: number, lng1: number, lat2: number, lng2: number): Octant {
+  const dLng = (lng2 - lng1) * Math.cos(((lat1 + lat2) / 2) * (Math.PI / 180))
+  const dLat = lat2 - lat1
+  const deg = ((Math.atan2(dLng, dLat) * 180) / Math.PI + 360) % 360
+  return (Math.round(deg / 45) % 8) as Octant
+}
+
 export function distanceMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const R = 6371000
   const toRad = (deg: number) => (deg * Math.PI) / 180
