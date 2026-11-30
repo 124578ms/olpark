@@ -4,10 +4,10 @@ import type { SiteData } from '../lib/model'
 import { Card } from './ui'
 
 /** Row 4: 접기/펼치기 데이터·2025 백테스트 검증 배너 */
-export function DataMethod({ site }: { site: SiteData }) {
+export function DataMethod({ site, defaultExpanded = false }: { site: SiteData; defaultExpanded?: boolean }) {
   const { lang } = useLang()
   const t = T[lang]
-  const [expanded, setExpanded] = useState(false)
+  const [expanded, setExpanded] = useState(defaultExpanded)
   const s = site.source
   const datasets = datasetsText(lang)
   const sampledLabel = s.sampledMonths

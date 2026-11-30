@@ -1,10 +1,13 @@
+import { motion } from 'motion/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { DataMethod } from './components/DataMethod'
 import { Forecast, ForecastSummary } from './components/Forecast'
-import { Gates, type MapTab } from './components/Gates'
+import { Gates } from './components/Gates'
 import { ShowImpact } from './components/ShowImpact'
 import { ShowSchedule } from './components/ShowSchedule'
+import { StartScreen } from './components/StartScreen'
 import { OlparkLogo } from './components/ui'
+import type { FacilityFilter } from './lib/facilities'
 import type { UserLocation } from './lib/geo'
 import { LANG_OPTIONS, T, useLang, type Lang } from './lib/i18n'
 import {
@@ -34,11 +37,24 @@ import {
   type VenueId,
 } from './lib/model'
 
+type AppView = 'home' | 'forecast' | 'shows' | 'care' | 'method'
+type ActiveView = Exclude<AppView, 'home'>
+
+const LARGE_TEXT_KEY = 'olpark-large-text'
+
 export default function App() {
   const { lang, setLang } = useLang()
   const t = T[lang]
   const [site, setSite] = useState<SiteData | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [view, setView] = useState<AppView>('home')
+  const [largeText, setLargeText] = useState<boolean>(() => {
+    try {
+      return typeof window !== 'undefined' && window.localStorage.getItem(LARGE_TEXT_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
   const [dayOffset, setDayOffset] = useState(0)
   // null이면 자동: 그날 공연 일정이 있으면 켠다
   const [withShow, setWithShow] = useState<boolean | null>(null)
@@ -46,7 +62,17 @@ export default function App() {
   const [live, setLive] = useState<Live | null>(null)
   const [useLiveCal, setUseLiveCal] = useState(true)
   const [venueId, setVenueId] = useState<VenueId>('all')
-  const [mapTab, setMapTab] = useState<MapTab>('gates')
+  const [careFilter, setCareFilter] = useState<FacilityFilter>('all')
+
+  // 큰 글씨 모드 DOM & localStorage 동기화
+  useEffect(() => {
+    document.documentElement.dataset.largeText = largeText ? 'true' : 'false'
+    try {
+      window.localStorage.setItem(LARGE_TEXT_KEY, largeText ? '1' : '0')
+    } catch {
+      // ignore storage errors
+    }
+  }, [largeText])
 
   // 실시간 GPS 상태 (상단 바 · 지도 위젯 공통 공유)
   const [watching, setWatching] = useState(false)
@@ -141,38 +167,86 @@ export default function App() {
   const loads = useMemo(() => (site ? gateLoads(site, activeHour) : []), [site, activeHour])
   const bestGate = useMemo(() => (loads.length ? recommendGateForVenue(loads, venueId) : null), [loads, venueId])
 
-  const nav = [
-    { href: '#answer', label: '예보·지도', short: '예보' },
-    { href: '#schedule', label: '공연', short: '공연' },
-    { href: '#method', label: '검증·데이터', short: '검증' },
+  const enterView = (next: ActiveView, nextCare?: FacilityFilter) => {
+    if (next === 'care' && nextCare !== undefined) setCareFilter(nextCare)
+    setView(next)
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  if (view === 'home') {
+    return (
+      <StartScreen
+        now={now}
+        live={live}
+        validationDays={site?.validation?.days ?? null}
+        withinOnePct={site?.validation ? Math.round(site.validation.full.withinOneLevel * 100) : null}
+        largeText={largeText}
+        onToggleLargeText={() => setLargeText((v) => !v)}
+        onEnter={enterView}
+      />
+    )
+  }
+
+  const tabs: { id: ActiveView; label: string; short: string }[] = [
+    { id: 'forecast', label: '예보·출입문', short: '예보' },
+    { id: 'shows', label: '공연 일정', short: '공연' },
+    { id: 'care', label: '화장실·응급', short: '편의' },
+    { id: 'method', label: '데이터·검증', short: '검증' },
   ]
 
   return (
     <div className="min-h-screen bg-paper text-ink">
-      {/* 컴팩트 56px 상단 앱 바 */}
+      {/* 컴팩트 56px 상단 앱 바: 홈 복귀 로고 + 4개 집중 뷰 탭 + 가+ + 언어 + 내 위치 */}
       <header className="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur">
         <div className="mx-auto flex h-[56px] max-w-[1320px] items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-2 sm:gap-4 lg:gap-6">
-            <a
-              href="#answer"
-              className="inline-flex min-w-0 shrink-0 items-center gap-1.5 whitespace-nowrap text-[14px] font-bold tracking-[-0.02em] text-ink sm:gap-2 sm:text-[16px]"
+            <button
+              type="button"
+              onClick={() => setView('home')}
+              aria-label="처음 화면으로"
+              title="처음 화면으로"
+              className="inline-flex min-w-0 shrink-0 items-center gap-2 rounded-[8px] px-1 py-0.5 text-[15px] font-bold tracking-[-0.02em] text-ink transition-colors hover:bg-sunk sm:text-[16px]"
             >
               <OlparkLogo day={now.getDate()} />
-              <span className="sm:hidden">{t.brandShort}</span>
-              <span className="hidden sm:inline">{t.brand}</span>
-            </a>
+              <span className="hidden md:inline">{t.brand}</span>
+            </button>
 
-            <nav aria-label="Section navigation" className="flex gap-0.5 whitespace-nowrap text-[12px] font-medium text-ink-2 sm:gap-2 sm:text-[14px]">
-              {nav.map((n) => (
-                <a key={n.href} href={n.href} className="rounded-[8px] px-1.5 py-1 transition-colors hover:bg-sunk hover:text-ink sm:px-2.5">
-                  <span className="sm:hidden">{n.short}</span>
-                  <span className="hidden sm:inline">{n.label}</span>
-                </a>
-              ))}
+            <nav aria-label="기능 화면 전환" role="tablist" className="flex gap-0.5 whitespace-nowrap text-[12px] font-medium text-ink-2 sm:gap-1 sm:text-[13.5px]">
+              {tabs.map((tab) => {
+                const active = view === tab.id
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => enterView(tab.id)}
+                    className={`rounded-[8px] px-2 py-1 transition-colors sm:px-3 sm:py-1.5 ${
+                      active ? 'bg-[#e8f5ee] font-bold text-[#1b6b4b]' : 'hover:bg-sunk hover:text-ink'
+                    }`}
+                  >
+                    <span className="sm:hidden">{tab.short}</span>
+                    <span className="hidden sm:inline">{tab.label}</span>
+                  </button>
+                )
+              })}
             </nav>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+            <button
+              type="button"
+              onClick={() => setLargeText((v) => !v)}
+              aria-pressed={largeText}
+              aria-label="큰 글씨 모드"
+              className={`inline-flex items-center gap-1 rounded-[8px] px-2 py-1 text-[11.5px] font-bold transition-colors sm:px-2.5 sm:py-1.5 sm:text-[12px] ${
+                largeText ? 'bg-[#1b6b4b] text-white' : 'bg-[#f2f4f6] text-ink-2 hover:bg-[#e5e8eb] hover:text-ink'
+              }`}
+            >
+              <span>가+</span>
+              <span className="hidden lg:inline">큰 글씨</span>
+            </button>
+
             <select
               aria-label="Language"
               value={lang}
@@ -211,51 +285,100 @@ export default function App() {
         {error && <p className="pt-16 text-center text-ink-2">{error}</p>}
         {!site && !error && <p className="pt-16 text-center text-ink-3">{t.loading}</p>}
         {site && loads.length > 0 && bestGate && (
-          <>
-            {/* Row 1: 풀폭 컴팩트 오늘의 답 + 실시간 요약 카드 */}
-            <ForecastSummary
-              date={date}
-              dayOffset={dayOffset}
-              values={values}
-              hour={activeHour}
-              now={now}
-              nowHour={now.getHours()}
-              gate={bestGate}
-              live={live}
-              events={dayEvents}
-            />
+          <motion.div
+            key={view}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+          >
+            {view === 'forecast' && (
+              <>
+                <ForecastSummary
+                  date={date}
+                  dayOffset={dayOffset}
+                  values={values}
+                  hour={activeHour}
+                  now={now}
+                  nowHour={now.getHours()}
+                  gate={bestGate}
+                  live={live}
+                  events={dayEvents}
+                />
 
-            {/* Row 2: 핵심 2열 대시보드 (좌 58% 예보 그래프 · 우 42% 지도 & 1탭 길안내) */}
-            <div className="mt-4 grid items-start gap-4 lg:grid-cols-[1.38fr_1fr]">
-              <Forecast
-                site={site}
-                date={date}
-                dayOffset={dayOffset}
-                onDay={(n) => {
-                  setDayOffset(n)
-                  setHour(null)
-                  setWithShow(null)
-                }}
-                withShow={showOn}
-                onShow={setWithShow}
-                events={dayEvents}
-                showPlan={showPlan}
-                rainHours={rainHours}
-                rainCoarse={rain.coarse}
-                pops={pops}
-                days={days}
-                holiday={holiday}
-                holidayFx={holidayFx}
-                values={values}
-                hour={activeHour}
-                onHour={setHour}
-                nowHour={now.getHours()}
-                live={live}
-                liveCal={liveCal}
-                useLiveCal={useLiveCal}
-                onLiveCal={setUseLiveCal}
-              />
+                <div className="mt-4 grid items-start gap-4 lg:grid-cols-[1.38fr_1fr]">
+                  <Forecast
+                    site={site}
+                    date={date}
+                    dayOffset={dayOffset}
+                    onDay={(n) => {
+                      setDayOffset(n)
+                      setHour(null)
+                      setWithShow(null)
+                    }}
+                    withShow={showOn}
+                    onShow={setWithShow}
+                    events={dayEvents}
+                    showPlan={showPlan}
+                    rainHours={rainHours}
+                    rainCoarse={rain.coarse}
+                    pops={pops}
+                    days={days}
+                    holiday={holiday}
+                    holidayFx={holidayFx}
+                    values={values}
+                    hour={activeHour}
+                    onHour={setHour}
+                    nowHour={now.getHours()}
+                    live={live}
+                    liveCal={liveCal}
+                    useLiveCal={useLiveCal}
+                    onLiveCal={setUseLiveCal}
+                  />
 
+                  <Gates
+                    loads={loads}
+                    hour={activeHour}
+                    best={bestGate}
+                    rows={site.source.rows}
+                    venueId={venueId}
+                    onVenue={setVenueId}
+                    events={dayEvents}
+                    mapTab="gates"
+                    onMapTab={(tab) => {
+                      if (tab !== 'gates') enterView('care', tab)
+                    }}
+                    userLoc={userLoc}
+                    watching={watching}
+                    locError={locError}
+                    onToggleLocation={toggleLocation}
+                    layout="compact"
+                  />
+                </div>
+              </>
+            )}
+
+            {view === 'shows' && (
+              <div className="grid items-start gap-4 lg:grid-cols-[1.38fr_1fr]">
+                {live?.events ? (
+                  <ShowSchedule
+                    events={live.events}
+                    holidays={live.holidays ?? null}
+                    now={now}
+                    onPick={(n) => {
+                      setDayOffset(n)
+                      setHour(null)
+                      setWithShow(null)
+                      enterView('forecast')
+                    }}
+                  />
+                ) : (
+                  <div />
+                )}
+                <ShowImpact site={site} />
+              </div>
+            )}
+
+            {view === 'care' && (
               <Gates
                 loads={loads}
                 hour={activeHour}
@@ -264,41 +387,21 @@ export default function App() {
                 venueId={venueId}
                 onVenue={setVenueId}
                 events={dayEvents}
-                mapTab={mapTab}
-                onMapTab={setMapTab}
+                mapTab={careFilter}
+                onMapTab={(tab) => {
+                  if (tab === 'gates') enterView('forecast')
+                  else setCareFilter(tab)
+                }}
                 userLoc={userLoc}
                 watching={watching}
                 locError={locError}
                 onToggleLocation={toggleLocation}
+                layout="wide"
               />
-            </div>
+            )}
 
-            {/* Row 3: 2열 공연 달력 + 공연 영향 */}
-            <div className="mt-4 grid items-start gap-4 lg:grid-cols-[1.38fr_1fr]">
-              {live?.events ? (
-                <ShowSchedule
-                  events={live.events}
-                  holidays={live.holidays ?? null}
-                  now={now}
-                  onPick={(n) => {
-                    setDayOffset(n)
-                    setHour(null)
-                    setWithShow(null)
-                    document.getElementById('forecast-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-                  }}
-                />
-              ) : (
-                <div />
-              )}
-
-              <ShowImpact site={site} />
-            </div>
-
-            {/* Row 4: 접기/펼치기 데이터·검증 배너 */}
-            <div className="mt-4">
-              <DataMethod site={site} />
-            </div>
-          </>
+            {view === 'method' && <DataMethod site={site} defaultExpanded={true} />}
+          </motion.div>
         )}
       </main>
 

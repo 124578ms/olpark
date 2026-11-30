@@ -53,6 +53,16 @@ body {
   background: var(--color-paper);
 }
 
+html[data-large-text="true"] body {
+  zoom: 1.08;
+}
+
+@media (min-width: 640px) {
+  html[data-large-text="true"] body {
+    zoom: 1.15;
+  }
+}
+
 .num {
   font-variant-numeric: tabular-nums;
 }
