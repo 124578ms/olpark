@@ -1,18 +1,22 @@
+import { motion } from 'motion/react'
 import { TEXT_SCALE_LABELS, type TextScale } from '../App'
 import { EMERGENCY_CONTACTS, type FacilityFilter } from '../lib/facilities'
 import { LANG_OPTIONS, useLang } from '../lib/i18n'
 import type { Live } from '../lib/live'
 import { LiveStrip } from './LiveStrip'
-import { OlparkLogo } from './ui'
 
-const SCALE_SIZE_CLS: Record<TextScale, string> = {
-  0: 'text-[11.5px]',
-  1: 'text-[12.5px]',
-  2: 'text-[13.5px]',
-  3: 'text-[14.5px]',
+interface StartScreenProps {
+  now: Date
+  live: Live | null
+  validationDays: number | null
+  withinOnePct: number | null
+  textScale: TextScale
+  onTextScale: (scale: TextScale) => void
+  onEnter: (view: 'forecast' | 'shows' | 'care' | 'method', filter?: FacilityFilter) => void
 }
 
-/** 첫 시작 화면: 모두를 위한 올림픽공원 원스톱 게이트웨이 */
+const EASE = [0.22, 1, 0.36, 1] as const
+
 export function StartScreen({
   now,
   live,
@@ -21,194 +25,279 @@ export function StartScreen({
   textScale,
   onTextScale,
   onEnter,
-}: {
-  now: Date
-  live: Live | null
-  validationDays: number | null
-  withinOnePct: number | null
-  textScale: TextScale
-  onTextScale: (s: TextScale) => void
-  onEnter: (view: 'forecast' | 'shows' | 'care' | 'method', careTab?: FacilityFilter) => void
-}) {
+}: StartScreenProps) {
   const { lang, setLang } = useLang()
 
   const cards = [
     {
       id: 'forecast' as const,
-      title: '혼잡 예보 · 추천 출입문',
-      desc: '오늘 가장 덜 붐비는 시간과 2주 시간대별 예보, 목적지별 빠른 출입문을 확인해요.',
-      cta: '예보 보기 →',
-      badgeBg: 'bg-[#e8f5ee] text-[#1b6b4b]',
+      title: '혼잡 예보',
+      desc: '시간대별 예상 혼잡과 AI 추천 출입문',
+      cta: '혼잡도 보기',
+      iconBg: 'bg-[#e9f5ef] text-[#1b6b4b]',
       ctaColor: 'text-[#1b6b4b]',
       icon: (
-        <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2">
-          <path d="M5 19V11M12 19V5M19 19v-8" strokeLinecap="round" />
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3 3v18h18" />
+          <path d="M7 15l4-4 3 3 5-6" />
         </svg>
       ),
     },
     {
       id: 'shows' as const,
-      title: '공연 일정 · 달력',
-      desc: 'KSPO DOME·올림픽홀 등 공연 달력과 2025년 공연일 혼잡 영향을 한눈에 봐요.',
-      cta: '공연 일정 보기 →',
-      badgeBg: 'bg-[#eff6ff] text-[#3182f6]',
+      title: '공연일정달력',
+      desc: 'KSPO DOME·핸드볼 등 날짜별 공연 확인',
+      cta: '공연 달력 보기',
+      iconBg: 'bg-[#eef3ff] text-[#3182f6]',
       ctaColor: 'text-[#3182f6]',
       icon: (
-        <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2">
-          <rect x="3" y="5" width="18" height="16" rx="3" />
-          <path d="M8 3v4M16 3v4M3 10h18M8 14h3v3H8z" strokeLinecap="round" strokeLinejoin="round" />
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="3" y="4" width="18" height="18" rx="3" />
+          <path d="M16 2v4M8 2v4M3 10h18" />
         </svg>
       ),
     },
     {
       id: 'care' as const,
-      title: '화장실 · 수유 · 휠체어 · 응급',
-      desc: '장애인 화장실·수유실·휠체어 대여·AED 위치를 찾고 공원 안 도보 길안내를 받아요.',
-      cta: '시설·길안내 보기 →',
-      badgeBg: 'bg-[#fff1f2] text-[#f04452]',
-      ctaColor: 'text-[#f04452]',
+      title: '편의 및 응급시설',
+      desc: '화장실·수유실·휠체어 대여·응급실 길찾기',
+      cta: '시설·길찾기',
+      iconBg: 'bg-[#fff1f2] text-[#e11d48]',
+      ctaColor: 'text-[#1b6b4b]',
       icon: (
-        <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2">
-          <path d="M12 21s-6.5-4.3-6.5-9.5a3.8 3.8 0 0 1 6.5-2.6A3.8 3.8 0 0 1 18.5 11.5C18.5 16.7 12 21 12 21Z" />
-          <path d="M12 10v4M10 12h4" strokeLinecap="round" />
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 21s-6.5-4.35-6.5-10a6.5 6.5 0 1 1 13 0c0 5.65-6.5 10-6.5 10Z" />
+          <path d="M12 8v5M9.5 10.5h5" />
         </svg>
       ),
     },
   ]
 
   return (
-    <div className="flex min-h-screen flex-col justify-center bg-paper px-4 py-6 text-ink sm:px-6 sm:py-10">
-      <div className="mx-auto w-full max-w-[1040px]">
-        {/* 상단: 브랜드 + 다국어 선택 + 4단계 글자 크기 선택기 */}
-        <div className="mb-8 flex flex-wrap items-center justify-between gap-3 sm:mb-10">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <OlparkLogo day={now.getDate()} />
-            <span className="text-[16px] font-bold tracking-[-0.02em] text-ink">올팍 언제 갈까</span>
-            <span className="rounded-[7px] bg-[#e8f5ee] px-2.5 py-0.5 text-[12px] font-semibold text-[#1b6b4b]">
-              모두를 위한 올림픽공원
+    <div className="relative flex min-h-screen flex-col justify-between overflow-x-hidden bg-[radial-gradient(ellipse_at_top,_#237f5a_0%,_#1b6b4b_48%,_#114732_100%)] px-4 py-5 text-white sm:px-6 sm:py-8">
+      {/* Top utility bar: brand + language + 4-step font scale */}
+      <header className="mx-auto flex w-full max-w-[1040px] flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-2.5">
+          <span
+            aria-hidden="true"
+            className="inline-flex h-8 w-8 shrink-0 flex-col items-center justify-center rounded-xl border border-white/25 bg-white/15 text-white backdrop-blur-sm"
+          >
+            <span className="text-[7px] font-bold uppercase leading-none opacity-80">PARK</span>
+            <span className="mt-0.5 text-[11px] font-extrabold leading-none tabular-nums">
+              {String(now.getDate()).padStart(2, '0')}
+            </span>
+          </span>
+          <div className="leading-tight">
+            <span className="block text-[16px] font-bold tracking-[-0.02em] text-white">
+              올팍 언제 갈까
+            </span>
+            <span className="block text-[11px] font-medium text-white/70">
+              Olympic Park Universal Concierge
             </span>
           </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-[10px] bg-white p-1 shadow-xs ring-1 ring-black/5" role="group" aria-label="언어 선택">
-              {LANG_OPTIONS.map((o) => {
-                const active = lang === o.id
-                return (
-                  <button
-                    key={o.id}
-                    type="button"
-                    onClick={() => setLang(o.id)}
-                    aria-pressed={active}
-                    className={`rounded-[7px] px-2.5 py-1 text-[12px] font-semibold transition-colors ${
-                      active ? 'bg-ink text-white' : 'text-ink-2 hover:bg-[#f2f4f6] hover:text-ink'
-                    }`}
-                  >
-                    {o.label}
-                  </button>
-                )
-              })}
-            </div>
-
-            <div
-              className="inline-flex flex-wrap items-center gap-0.5 rounded-[10px] bg-white p-1 shadow-xs ring-1 ring-black/6"
-              role="group"
-              aria-label="글자 크기 선택"
-            >
-              <span className="px-2 text-[11px] font-semibold text-ink-3">글자 크기</span>
-              {([0, 1, 2, 3] as TextScale[]).map((lv) => {
-                const active = textScale === lv
-                return (
-                  <button
-                    key={lv}
-                    type="button"
-                    onClick={() => onTextScale(lv)}
-                    aria-pressed={active}
-                    className={`rounded-[7px] px-2.5 py-1 font-bold leading-none transition-colors ${SCALE_SIZE_CLS[lv]} ${
-                      active ? 'bg-[#1b6b4b] text-white' : 'text-ink-2 hover:bg-[#f2f4f6] hover:text-ink'
-                    }`}
-                  >
-                    {TEXT_SCALE_LABELS[lv]}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
         </div>
 
-        {/* 중앙 환영 타이틀 + 실시간 공원 상태 */}
-        <header className="mb-7 text-center sm:mb-9">
-          <h1 className="mx-auto max-w-[18ch] text-balance text-[28px] font-bold leading-[1.2] tracking-[-0.03em] text-ink sm:text-[42px]">
-            모두를 위한 올림픽공원, 어디로 안내해 드릴까요?
-          </h1>
-          <p className="mx-auto mt-3 max-w-[54ch] text-balance text-[15px] leading-relaxed text-ink-2 sm:text-[17px]">
-            외국인·가족·사회적 약자 누구나 필요한 기능만 한 번에 선택해 바로 이용하세요.
-          </p>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* 4-language switcher */}
+          <div
+            role="group"
+            aria-label="언어 선택"
+            className="inline-flex flex-wrap items-center gap-0.5 rounded-full border border-white/15 bg-black/20 p-1 backdrop-blur-sm"
+          >
+            {LANG_OPTIONS.map((opt) => {
+              const active = lang === opt.id
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setLang(opt.id)}
+                  aria-pressed={active}
+                  className={`rounded-full px-2.5 py-1 text-[11.5px] font-semibold transition-colors ${
+                    active
+                      ? 'bg-white text-[#15573d] shadow-sm'
+                      : 'text-white/80 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              )
+            })}
+          </div>
 
-          {live && (live.parking || live.people) && (
-            <div className="mt-5 inline-flex max-w-full justify-center rounded-full bg-white px-4 py-2 shadow-xs ring-1 ring-black/5">
-              <LiveStrip live={live} now={now} />
-            </div>
-          )}
-        </header>
+          {/* 4-step font size selector */}
+          <div
+            role="group"
+            aria-label="글자 크기 선택"
+            className="inline-flex flex-wrap items-center gap-0.5 rounded-full border border-white/15 bg-black/20 p-1 backdrop-blur-sm"
+          >
+            <span className="px-2 text-[11px] font-semibold text-white/75">글자 크기</span>
+            {([0, 1, 2, 3] as TextScale[]).map((step) => {
+              const active = textScale === step
+              return (
+                <button
+                  key={step}
+                  type="button"
+                  onClick={() => onTextScale(step)}
+                  aria-pressed={active}
+                  className={`rounded-full px-2.5 py-1 text-[11.5px] font-semibold transition-colors ${
+                    active
+                      ? 'bg-white text-[#15573d] shadow-sm'
+                      : 'text-white/80 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  {TEXT_SCALE_LABELS[step]}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      </header>
 
-        {/* 3개 1탭 목적 선택 카드 */}
-        <div className="grid gap-4 md:grid-cols-3">
-          {cards.map((c) => (
+      {/* Center hero: 3-line sequential animation + live pill + 3 solid white cards */}
+      <main className="mx-auto my-auto flex w-full max-w-[1040px] flex-col items-center py-6 text-center sm:py-10">
+        <h1 className="flex flex-col items-center gap-1.5 sm:gap-2">
+          <motion.span
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, delay: 0.1, ease: EASE }}
+            className="block text-[22px] font-medium tracking-[-0.02em] text-white/75 sm:text-[28px] lg:text-[32px]"
+          >
+            모두의
+          </motion.span>
+          <motion.span
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, delay: 0.5, ease: EASE }}
+            className="block text-[26px] font-semibold tracking-[-0.025em] text-white/88 sm:text-[34px] lg:text-[40px]"
+          >
+            모두에 의한
+          </motion.span>
+          <motion.span
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.55, delay: 0.9, ease: EASE }}
+            className="mt-0.5 block text-[30px] font-bold leading-[1.2] tracking-[-0.03em] text-white sm:text-[42px] lg:text-[52px]"
+          >
+            모두를 위한 올림픽 공원
+          </motion.span>
+        </h1>
+
+        <motion.p
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, delay: 1.05, ease: EASE }}
+          className="mt-3 max-w-[540px] text-[13.5px] font-medium text-white/80 sm:mt-4 sm:text-[15.5px]"
+        >
+          외국인·어르신·가족·공연 관람객 누구나 한눈에 확인하는 공원 원스톱 안내
+        </motion.p>
+
+        {/* Live park pulse pill */}
+        {live && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, delay: 1.2, ease: EASE }}
+            className="mt-5 inline-flex max-w-full flex-wrap items-center justify-center rounded-full bg-white/95 px-4 py-1.5 text-ink shadow-[0_8px_24px_rgba(7,34,23,0.18)]"
+          >
+            <LiveStrip live={live} now={now} />
+          </motion.div>
+        )}
+
+        {/* 3 solid white service entry cards */}
+        <motion.div
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 1.35, ease: EASE }}
+          className="mt-6 grid w-full gap-3.5 sm:mt-8 sm:grid-cols-3 sm:gap-4"
+        >
+          {cards.map((card) => (
             <button
-              key={c.id}
+              key={card.id}
               type="button"
-              onClick={() => onEnter(c.id, c.id === 'care' ? 'all' : undefined)}
-              className="toss-card group flex flex-col justify-between p-6 text-left transition-all hover:-translate-y-0.5 hover:shadow-md active:translate-y-0"
+              onClick={() => onEnter(card.id)}
+              className="group flex flex-col justify-between rounded-3xl bg-white p-5 text-left text-[#191f28] shadow-[0_14px_36px_rgba(7,34,23,0.22)] transition-all hover:-translate-y-0.5 hover:shadow-[0_18px_42px_rgba(7,34,23,0.3)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:p-6"
             >
               <div>
-                <div className={`inline-flex h-12 w-12 items-center justify-center rounded-[14px] ${c.badgeBg}`} aria-hidden>
-                  {c.icon}
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className={`inline-flex h-10 w-10 items-center justify-center rounded-2xl ${card.iconBg}`}
+                    aria-hidden="true"
+                  >
+                    {card.icon}
+                  </span>
+                  <span className="rounded-full bg-[#f2f4f6] px-2.5 py-0.5 text-[11px] font-semibold text-[#4e5968]">
+                    바로가기
+                  </span>
                 </div>
-                <h2 className="mt-4 text-[19px] font-bold tracking-[-0.02em] text-ink sm:text-[20px]">{c.title}</h2>
-                <p className="mt-2 text-[14px] leading-relaxed text-ink-2">{c.desc}</p>
+                <h2 className="mt-4 text-[18px] font-bold tracking-[-0.02em] text-[#191f28] sm:text-[19px]">
+                  {card.title}
+                </h2>
+                <p className="mt-1 text-[13px] leading-relaxed text-[#4e5968]">
+                  {card.desc}
+                </p>
               </div>
-              <span className={`mt-5 inline-flex items-center text-[14px] font-bold transition-transform group-hover:translate-x-0.5 ${c.ctaColor}`}>
-                {c.cta}
-              </span>
+              <div className={`mt-4 inline-flex items-center gap-1 text-[13.5px] font-bold ${card.ctaColor}`}>
+                <span>{card.cta}</span>
+                <span aria-hidden="true" className="transition-transform group-hover:translate-x-0.5">→</span>
+              </div>
             </button>
           ))}
-        </div>
+        </motion.div>
+      </main>
 
-        {/* 첫 화면 하단: 응급 119 · 안내센터 바로 연결 */}
-        <div className="toss-card mt-5 flex flex-col gap-3 border border-[#f04452]/15 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-          <div>
-            <p className="text-[14px] font-bold text-[#d92d3a]">응급 상황 · 안내센터 바로 연결</p>
-            <p className="mt-0.5 text-[12px] text-ink-2">대시보드에 들어가지 않아도 위급 시 바로 전화할 수 있어요.</p>
+      {/* Footer: retained emergency quick-call bar + verification link */}
+      <footer className="mx-auto flex w-full max-w-[1040px] flex-col items-center gap-3">
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, delay: 1.55, ease: EASE }}
+          className="w-full rounded-2xl bg-white/95 px-4 py-3.5 text-[#191f28] shadow-[0_10px_28px_rgba(7,34,23,0.18)] sm:px-5"
+        >
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2 text-left">
+              <span className="inline-flex h-2 w-2 shrink-0 rounded-full bg-[#e11d48]" aria-hidden="true" />
+              <span className="text-[12.5px] font-bold text-[#191f28]">응급 상황 · 안내센터 바로 연결</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {EMERGENCY_CONTACTS.map((c) => (
+                <a
+                  key={c.tel}
+                  href={`tel:${c.tel}`}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-semibold transition-colors ${
+                    c.urgent
+                      ? 'border-[#fecdd3] bg-[#fff1f2] text-[#be123c] hover:bg-[#ffe4e6]'
+                      : 'border-[#e5e8eb] bg-[#f8fafc] text-[#191f28] hover:border-[#1b6b4b]/40 hover:bg-[#f2f4f6]'
+                  }`}
+                >
+                  <span>{c.label[lang]}</span>
+                  <span className="font-mono font-bold tabular-nums">{c.tel}</span>
+                </a>
+              ))}
+            </div>
           </div>
-          <div className="flex flex-wrap gap-1.5">
-            {EMERGENCY_CONTACTS.map((c) => (
-              <a
-                key={c.id}
-                href={`tel:${c.tel}`}
-                className={`inline-flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-[12px] font-bold transition-opacity hover:opacity-90 ${
-                  c.urgent ? 'bg-[#f04452] text-white' : 'bg-[#f2f4f6] text-ink hover:bg-[#e5e8eb]'
-                }`}
-              >
-                <span>{c.label.ko}</span>
-                <span className="num">{c.display}</span>
-              </a>
-            ))}
-          </div>
-        </div>
+        </motion.div>
 
-        {/* 공공데이터·정확도 검증 바로가기 */}
-        <div className="mt-5 text-center">
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.4, delay: 1.65, ease: EASE }}
+          className="text-center"
+        >
           <button
             type="button"
             onClick={() => onEnter('method')}
-            className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12.5px] font-medium text-ink-3 transition-colors hover:bg-white hover:text-ink"
+            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium text-white/75 transition-colors hover:bg-white/10 hover:text-white"
           >
-            {validationDays && withinOnePct
-              ? `공공데이터 9종 · 2025년 ${validationDays}일 백테스트 검증 (±1단계 ${withinOnePct}%) 자세히 보기 →`
-              : '공공데이터 9종 · 계산 방법 및 정확도 검증 보기 →'}
+            {validationDays && withinOnePct ? (
+              <span>최근 {validationDays}일 실측 검증 (±1단계 적중 {withinOnePct}%)</span>
+            ) : (
+              <span>데이터 출처 및 예측 방법</span>
+            )}
+            <span aria-hidden="true">·</span>
+            <span className="underline underline-offset-4">예측 방법 자세히 보기 →</span>
           </button>
-        </div>
-      </div>
+        </motion.div>
+      </footer>
     </div>
   )
 }
