@@ -40,7 +40,23 @@ import {
 type AppView = 'home' | 'forecast' | 'shows' | 'care' | 'method'
 type ActiveView = Exclude<AppView, 'home'>
 
-const LARGE_TEXT_KEY = 'olpark-large-text'
+export type TextScale = 0 | 1 | 2 | 3
+export const TEXT_SCALE_LABELS = ['기본', '크게', '더 크게', '아주 크게'] as const
+
+const TEXT_SCALE_KEY = 'olpark-text-scale'
+const LEGACY_LARGE_KEY = 'olpark-large-text'
+
+function loadInitialTextScale(): TextScale {
+  if (typeof window === 'undefined') return 0
+  try {
+    const saved = window.localStorage.getItem(TEXT_SCALE_KEY)
+    if (saved === '0' || saved === '1' || saved === '2' || saved === '3') return Number(saved) as TextScale
+    if (window.localStorage.getItem(LEGACY_LARGE_KEY) === '1') return 1
+  } catch {
+    // ignore storage errors
+  }
+  return 0
+}
 
 export default function App() {
   const { lang, setLang } = useLang()
@@ -48,13 +64,7 @@ export default function App() {
   const [site, setSite] = useState<SiteData | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [view, setView] = useState<AppView>('home')
-  const [largeText, setLargeText] = useState<boolean>(() => {
-    try {
-      return typeof window !== 'undefined' && window.localStorage.getItem(LARGE_TEXT_KEY) === '1'
-    } catch {
-      return false
-    }
-  })
+  const [textScale, setTextScale] = useState<TextScale>(loadInitialTextScale)
   const [dayOffset, setDayOffset] = useState(0)
   // null이면 자동: 그날 공연 일정이 있으면 켠다
   const [withShow, setWithShow] = useState<boolean | null>(null)
@@ -64,15 +74,15 @@ export default function App() {
   const [venueId, setVenueId] = useState<VenueId>('all')
   const [careFilter, setCareFilter] = useState<FacilityFilter>('all')
 
-  // 큰 글씨 모드 DOM & localStorage 동기화
+  // 단계별 글자 크기 DOM & localStorage 동기화
   useEffect(() => {
-    document.documentElement.dataset.largeText = largeText ? 'true' : 'false'
+    document.documentElement.dataset.textScale = String(textScale)
     try {
-      window.localStorage.setItem(LARGE_TEXT_KEY, largeText ? '1' : '0')
+      window.localStorage.setItem(TEXT_SCALE_KEY, String(textScale))
     } catch {
       // ignore storage errors
     }
-  }, [largeText])
+  }, [textScale])
 
   // 실시간 GPS 상태 (상단 바 · 지도 위젯 공통 공유)
   const [watching, setWatching] = useState(false)
@@ -180,8 +190,8 @@ export default function App() {
         live={live}
         validationDays={site?.validation?.days ?? null}
         withinOnePct={site?.validation ? Math.round(site.validation.full.withinOneLevel * 100) : null}
-        largeText={largeText}
-        onToggleLargeText={() => setLargeText((v) => !v)}
+        textScale={textScale}
+        onTextScale={setTextScale}
         onEnter={enterView}
       />
     )
@@ -234,17 +244,52 @@ export default function App() {
           </div>
 
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+            {/* 데스크톱: 가- · 단계명 · 가+ 스테퍼 */}
+            <div
+              className="hidden items-center overflow-hidden rounded-[8px] border border-line-strong bg-[#f2f4f6] sm:inline-flex"
+              role="group"
+              aria-label="글자 크기 조절"
+            >
+              <button
+                type="button"
+                disabled={textScale === 0}
+                onClick={() => setTextScale((s) => Math.max(0, s - 1) as TextScale)}
+                aria-label="글자 작게"
+                className="px-2 py-1 text-[11.5px] font-bold text-ink transition-colors hover:bg-[#e5e8eb] disabled:opacity-35"
+              >
+                가-
+              </button>
+              <button
+                type="button"
+                onClick={() => setTextScale(0)}
+                title="기본 크기로 재설정"
+                className={`px-2 py-1 text-[11.5px] font-semibold transition-colors ${
+                  textScale > 0 ? 'bg-[#1b6b4b] text-white' : 'bg-white text-ink-2'
+                }`}
+              >
+                {TEXT_SCALE_LABELS[textScale]}
+              </button>
+              <button
+                type="button"
+                disabled={textScale === 3}
+                onClick={() => setTextScale((s) => Math.min(3, s + 1) as TextScale)}
+                aria-label="글자 크게"
+                className="px-2 py-1 text-[11.5px] font-bold text-ink transition-colors hover:bg-[#e5e8eb] disabled:opacity-35"
+              >
+                가+
+              </button>
+            </div>
+
+            {/* 모바일: 1탭 단계 순환 버튼 */}
             <button
               type="button"
-              onClick={() => setLargeText((v) => !v)}
-              aria-pressed={largeText}
-              aria-label="큰 글씨 모드"
-              className={`inline-flex items-center gap-1 rounded-[8px] px-2 py-1 text-[11.5px] font-bold transition-colors sm:px-2.5 sm:py-1.5 sm:text-[12px] ${
-                largeText ? 'bg-[#1b6b4b] text-white' : 'bg-[#f2f4f6] text-ink-2 hover:bg-[#e5e8eb] hover:text-ink'
+              onClick={() => setTextScale((s) => ((s + 1) % 4) as TextScale)}
+              aria-label={`글자 크기 변경 (현재 ${TEXT_SCALE_LABELS[textScale]})`}
+              className={`inline-flex items-center rounded-[8px] px-2 py-1 text-[11.5px] font-bold transition-colors sm:hidden ${
+                textScale > 0 ? 'bg-[#1b6b4b] text-white' : 'bg-[#f2f4f6] text-ink-2 hover:bg-[#e5e8eb]'
               }`}
             >
-              <span>가+</span>
-              <span className="hidden lg:inline">큰 글씨</span>
+              {textScale === 0 ? '가+' : `가${textScale}`}
             </button>
 
             <select

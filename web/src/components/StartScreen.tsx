@@ -1,8 +1,16 @@
+import { TEXT_SCALE_LABELS, type TextScale } from '../App'
 import { EMERGENCY_CONTACTS, type FacilityFilter } from '../lib/facilities'
 import { LANG_OPTIONS, useLang } from '../lib/i18n'
 import type { Live } from '../lib/live'
 import { LiveStrip } from './LiveStrip'
 import { OlparkLogo } from './ui'
+
+const SCALE_SIZE_CLS: Record<TextScale, string> = {
+  0: 'text-[11.5px]',
+  1: 'text-[12.5px]',
+  2: 'text-[13.5px]',
+  3: 'text-[14.5px]',
+}
 
 /** 첫 시작 화면: 모두를 위한 올림픽공원 원스톱 게이트웨이 */
 export function StartScreen({
@@ -10,16 +18,16 @@ export function StartScreen({
   live,
   validationDays,
   withinOnePct,
-  largeText,
-  onToggleLargeText,
+  textScale,
+  onTextScale,
   onEnter,
 }: {
   now: Date
   live: Live | null
   validationDays: number | null
   withinOnePct: number | null
-  largeText: boolean
-  onToggleLargeText: () => void
+  textScale: TextScale
+  onTextScale: (s: TextScale) => void
   onEnter: (view: 'forecast' | 'shows' | 'care' | 'method', careTab?: FacilityFilter) => void
 }) {
   const { lang, setLang } = useLang()
@@ -71,7 +79,7 @@ export function StartScreen({
   return (
     <div className="flex min-h-screen flex-col justify-center bg-paper px-4 py-6 text-ink sm:px-6 sm:py-10">
       <div className="mx-auto w-full max-w-[1040px]">
-        {/* 상단: 브랜드 + 다국어 선택 + 큰 글씨 모드 */}
+        {/* 상단: 브랜드 + 다국어 선택 + 4단계 글자 크기 선택기 */}
         <div className="mb-8 flex flex-wrap items-center justify-between gap-3 sm:mb-10">
           <div className="flex flex-wrap items-center gap-2.5">
             <OlparkLogo day={now.getDate()} />
@@ -101,28 +109,29 @@ export function StartScreen({
               })}
             </div>
 
-            <button
-              type="button"
-              onClick={onToggleLargeText}
-              aria-pressed={largeText}
-              className={`inline-flex items-center gap-2 rounded-[10px] px-3 py-1.5 text-[12.5px] font-bold shadow-xs transition-colors ${
-                largeText ? 'bg-[#1b6b4b] text-white' : 'bg-white text-ink ring-1 ring-black/8 hover:bg-[#fafbfc]'
-              }`}
+            <div
+              className="inline-flex flex-wrap items-center gap-0.5 rounded-[10px] bg-white p-1 shadow-xs ring-1 ring-black/6"
+              role="group"
+              aria-label="글자 크기 선택"
             >
-              <span>가+ 큰 글씨 모드</span>
-              <span
-                className={`inline-flex h-4 w-7 items-center rounded-full p-0.5 transition-colors ${
-                  largeText ? 'bg-white/30' : 'bg-black/15'
-                }`}
-                aria-hidden
-              >
-                <span
-                  className={`h-3 w-3 rounded-full bg-white shadow-xs transition-transform ${
-                    largeText ? 'translate-x-3' : 'translate-x-0'
-                  }`}
-                />
-              </span>
-            </button>
+              <span className="px-2 text-[11px] font-semibold text-ink-3">글자 크기</span>
+              {([0, 1, 2, 3] as TextScale[]).map((lv) => {
+                const active = textScale === lv
+                return (
+                  <button
+                    key={lv}
+                    type="button"
+                    onClick={() => onTextScale(lv)}
+                    aria-pressed={active}
+                    className={`rounded-[7px] px-2.5 py-1 font-bold leading-none transition-colors ${SCALE_SIZE_CLS[lv]} ${
+                      active ? 'bg-[#1b6b4b] text-white' : 'text-ink-2 hover:bg-[#f2f4f6] hover:text-ink'
+                    }`}
+                  >
+                    {TEXT_SCALE_LABELS[lv]}
+                  </button>
+                )
+              })}
+            </div>
           </div>
         </div>
 

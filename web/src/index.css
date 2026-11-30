@@ -53,13 +53,25 @@ body {
   background: var(--color-paper);
 }
 
-html[data-large-text="true"] body {
-  zoom: 1.08;
+html[data-text-scale="1"] body {
+  zoom: 1.05;
+}
+html[data-text-scale="2"] body {
+  zoom: 1.1;
+}
+html[data-text-scale="3"] body {
+  zoom: 1.15;
 }
 
 @media (min-width: 640px) {
-  html[data-large-text="true"] body {
-    zoom: 1.15;
+  html[data-text-scale="1"] body {
+    zoom: 1.12;
+  }
+  html[data-text-scale="2"] body {
+    zoom: 1.22;
+  }
+  html[data-text-scale="3"] body {
+    zoom: 1.32;
   }
 }
 
