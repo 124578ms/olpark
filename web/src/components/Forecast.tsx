@@ -1,29 +1,24 @@
 import {
-  LEVEL_COLOR,
-  LEVEL_LABEL,
-  dateLabel,
-  formatNum,
-  formatPct,
-  hourLabel,
-  levelOf,
-  peakWindow,
-  quietestHour,
-  WEEKDAY,
-  type GateLoad,
-  type ShowPlan,
-  type SiteData,
-} from '../lib/model'
-import {
-  clockText,
-  peopleForecastAt,
-  weatherAt,
-  weatherText,
-  type DayWeather,
-  type Live,
-  type LiveCalibration,
-  type ParkEvent,
-} from '../lib/live'
-import type { Scale } from '../lib/model'
+  T,
+  fmtNum,
+  formatClock,
+  formatDateLabel,
+  formatDayShort,
+  formatDaySubject,
+  formatDayWeatherLine,
+  formatHour,
+  formatHourRange,
+  formatWeatherHour,
+  levelLabel,
+  scaleText,
+  translateHoliday,
+  translatePeopleLevel,
+  translatePlace,
+  useLang,
+  type Lang,
+} from '../lib/i18n'
+import { peopleForecastAt, weatherAt, type DayWeather, type Live, type LiveCalibration, type ParkEvent } from '../lib/live'
+import { LEVEL_COLOR, formatPct, levelOf, peakWindow, quietestHour, type GateLoad, type ShowPlan, type SiteData } from '../lib/model'
 import { ForecastChart } from './ForecastChart'
 import { LiveStrip } from './LiveStrip'
 import { Card, GateChip, LevelBadge, NumberRoll } from './ui'
@@ -55,72 +50,68 @@ type Props = {
   holidayFx: { kind: 'major' | 'other'; factor: number; days: number } | null
 }
 
-const SCALE_TEXT: Record<Scale, string> = {
-  large: '관람객 1만 명 이상',
-  mid: '관람객 3천–1만 명',
-  small: '관람객 3천 명 미만',
+function headlineText(lang: Lang, offset: number, d: Date, ps: number, pe: number) {
+  const subj = formatDaySubject(lang, offset, d)
+  const rng = formatHourRange(lang, ps, pe)
+  if (lang === 'en') return `${subj}, Olympic Park is busiest ${rng}`
+  if (lang === 'ja') return `${subj}のオリンピック公園は ${rng} が最も混雑します`
+  if (lang === 'zh') return `${subj}奥林匹克公园最拥挤的时段为 ${rng}`
+  return `${subj} 올림픽공원은 ${rng}가 가장 붐벼요`
 }
 
-const DAYS = ['오늘', '내일', '모레']
-
-function rangeText(s: number, e: number) {
-  const sameHalf = (s < 12) === (e < 12)
-  const t = s === e ? hourLabel(s) : sameHalf ? `${hourLabel(s)}–${e > 12 ? e - 12 : e}시` : `${hourLabel(s)}–${hourLabel(e)}`
-  // 시간 표현은 한 줄에: 공백은 줄바꿈 없는 공백, 대시 앞뒤는 단어 결합 문자
-  const NBSP = String.fromCharCode(0xa0)
-  const WJ = String.fromCharCode(0x2060)
-  return t.split(' ').join(NBSP).split('–').join(`${WJ}–${WJ}`)
-}
-
-/** 비 오는 시각들을 '오후 2시–5시, 오후 8시' 같은 구간 글로 */
-function rainRange(hours: number[]) {
+function rainRangeText(lang: Lang, hours: number[]) {
   const hs = [...hours].sort((a, b) => a - b)
   const parts: string[] = []
   for (let i = 0; i < hs.length; i++) {
     let j = i
     while (j + 1 < hs.length && hs[j + 1] === hs[j] + 1) j++
-    parts.push(i === j ? hourLabel(hs[i]) : `${hourLabel(hs[i])}–${hourLabel(hs[j])}`)
+    parts.push(i === j ? formatHour(lang, hs[i]) : `${formatHour(lang, hs[i])}–${formatHour(lang, hs[j])}`)
     i = j
   }
-  return parts.length > 3 ? `${parts.slice(0, 3).join(', ')} 등` : parts.join(', ')
+  const joined = parts.slice(0, 3).join(', ')
+  if (parts.length <= 3) return joined
+  return lang === 'en' ? `${joined}, etc.` : lang === 'ja' ? `${joined}など` : lang === 'zh' ? `${joined}等` : `${joined} 등`
 }
 
 export function Forecast(p: Props) {
+  const { lang } = useLang()
+  const t = T[lang]
   const [ps, pe] = peakWindow(p.values)
   const quiet = quietestHour(p.values, p.dayOffset === 0 && p.nowHour !== null ? p.nowHour + 1 : 9)
-  const subject = p.dayOffset < DAYS.length ? DAYS[p.dayOffset] : `${p.date.getMonth() + 1}월 ${p.date.getDate()}일`
+  const subject = formatDaySubject(lang, p.dayOffset, p.date)
   const sel = p.values[p.hour]
   const selLv = levelOf(p.site, sel)
   const w = weatherAt(p.live, p.date, p.hour)
   const pf = p.dayOffset === 0 ? peopleForecastAt(p.live, p.date, p.hour) : null
   const rainFx = p.rainHours.length > 0 ? p.site.rainEffect?.[[0, 6].includes(p.date.getDay()) ? 'weekend' : 'weekday'] : undefined
+  const showLabel = p.showPlan?.start != null ? t.showRangeStart(formatHour(lang, p.showPlan.start)) : t.showRangeDefault
 
   return (
     <section aria-labelledby="answer" className="pt-10 sm:pt-16">
-      <p className="text-[15px] text-ink-2">{dateLabel(p.date)}</p>
-      <h1 id="answer" className="mt-2 max-w-[20ch] text-balance text-[30px] font-semibold leading-[1.25] tracking-[-0.02em] sm:text-[44px]">
-        {subject} 올림픽공원은 {rangeText(ps, pe)}가 가장 붐벼요
+      <p className="text-[15px] text-ink-2">{formatDateLabel(lang, p.date)}</p>
+      <h1 id="answer" className="mt-2 max-w-[22ch] text-balance text-[30px] font-semibold leading-[1.25] tracking-[-0.02em] sm:text-[42px]">
+        {headlineText(lang, p.dayOffset, p.date, ps, pe)}
       </h1>
       {p.events.length > 0 && (
-        <ul className="mt-4 flex flex-col gap-1 text-[15px]" aria-label={`${subject} 공연`}>
+        <ul className="mt-4 flex flex-col gap-1 text-[15px]" aria-label={subject}>
           {p.events.slice(0, 3).map((e) => (
             <li key={e.url} className="flex min-w-0 items-baseline gap-2">
-              <span className="shrink-0 text-ink-3">{e.place.replace('올림픽공원 ', '')}</span>
+              <span className="shrink-0 text-ink-3">{translatePlace(lang, e.place)}</span>
               <a href={e.url} target="_blank" rel="noreferrer" className="truncate text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink">
                 {e.title}
               </a>
             </li>
           ))}
-          {p.events.length > 3 && <li className="text-[13px] text-ink-3">외 {p.events.length - 3}건</li>}
+          {p.events.length > 3 && <li className="text-[13px] text-ink-3">{t.moreShows(p.events.length - 3)}</li>}
         </ul>
       )}
       <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3 text-[15px] text-ink-2">
         <span>
-          한산한 시간 <strong className="font-medium text-ink">{hourLabel(quiet)}</strong>
+          {t.quietTime} <strong className="font-medium text-ink">{formatHour(lang, quiet)}</strong>
         </span>
         <span className="hidden h-4 w-px bg-line-strong sm:block" aria-hidden />
         <span className="inline-flex items-center gap-2">
-          {hourLabel(p.hour)} 추천 출입문 <GateChip gate={p.gate.gate} size="sm" />
+          {t.recGateAt(formatHour(lang, p.hour))} <GateChip gate={p.gate.gate} size="sm" />
         </span>
       </div>
       {p.dayOffset === 0 && p.live && <LiveStrip live={p.live} now={p.now} />}
@@ -130,20 +121,14 @@ export function Forecast(p: Props) {
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <p className="text-[13px] text-ink-3">
             {p.days[p.dayOffset]?.weather
-              ? dayWeatherText(p.days[p.dayOffset].weather!)
+              ? formatDayWeatherLine(lang, p.days[p.dayOffset].weather!)
               : p.dayOffset > 2
-                ? '이 날은 아직 날씨 예보가 없어요'
+                ? t.noWeatherYet
                 : ''}
           </p>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            {p.liveCal && (
-              <Toggle label="실시간 주차 반영" checked={p.useLiveCal} onChange={p.onLiveCal} />
-            )}
-            <Toggle
-              label={p.events.length > 0 ? '공연 영향 반영' : '저녁 공연이 있는 날로 보기'}
-              checked={p.withShow}
-              onChange={p.onShow}
-            />
+            {p.liveCal && <Toggle label={t.toggleLiveCal} checked={p.useLiveCal} onChange={p.onLiveCal} />}
+            <Toggle label={p.events.length > 0 ? t.toggleShowOn : t.toggleShowSim} checked={p.withShow} onChange={p.onShow} />
           </div>
         </div>
 
@@ -155,9 +140,9 @@ export function Forecast(p: Props) {
             onHour={p.onHour}
             nowHour={p.dayOffset === 0 ? p.nowHour : null}
             withShow={p.withShow}
-            animKey={`${p.dayOffset}-${p.withShow}`}
+            animKey={`${p.dayOffset}-${p.withShow}-${lang}`}
             showRange={p.showPlan?.range ?? null}
-            showLabel={p.showPlan?.start != null ? `${hourLabel(p.showPlan.start)} 공연` : '공연 시간대'}
+            showLabel={showLabel}
             rainHours={p.rainHours}
             pops={p.pops}
           />
@@ -165,70 +150,62 @@ export function Forecast(p: Props) {
 
         <div className="mt-4 flex flex-col gap-4 border-t border-line pt-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-[14px] text-ink-3">{hourLabel(p.hour)} 예상 주차</p>
+            <p className="text-[14px] text-ink-3">{t.expectedParkingAt(formatHour(lang, p.hour))}</p>
             <p className="mt-1 flex items-baseline gap-3">
               <span className="text-[32px] font-semibold leading-none tracking-[-0.02em]">
-                <NumberRoll value={sel} format={formatNum} />
-                <span className="ml-1 text-[18px] font-medium text-ink-2">대</span>
+                <NumberRoll value={sel} format={(n) => fmtNum(lang, n)} />
+                {t.carUnit && <span className="ml-1 text-[18px] font-medium text-ink-2">{t.carUnit}</span>}
               </span>
               <LevelBadge level={selLv} />
             </p>
             {!w && p.pops[p.hour] !== null && (
-              <p className="mt-2 text-[13px] text-ink-2">{p.hour < 12 ? '오전' : '오후'} 강수확률 {p.pops[p.hour]}% (중기예보)</p>
+              <p className="mt-2 text-[13px] text-ink-2">{t.midPopNote(p.hour < 12, p.pops[p.hour]!)}</p>
             )}
             {w && (
               <p className="mt-2 text-[13px] text-ink-2">
-                날씨 {weatherText(w)}
-                {w.pop !== null && w.pop > 0 && ` · 강수확률 ${w.pop}%`}
+                {t.weatherPrefix}
+                {formatWeatherHour(lang, w)}
+                {w.pop !== null && w.pop > 0 && t.popRate(w.pop)}
               </p>
             )}
             {pf && (
               <p className="mt-1 text-[13px] text-ink-2">
-                서울시 인구 예측 · <span className="font-medium text-park">{pf.level}</span> ({formatNum(pf.min)}–{formatNum(pf.max)}명)
+                {t.seoulPopForecast(translatePeopleLevel(lang, pf.level), fmtNum(lang, pf.min), fmtNum(lang, pf.max))}
               </p>
             )}
-            {selLv === 3 && (
-              <p className="mt-1.5 text-[13px] font-medium text-lv3">
-                혼잡이 큰 시간이에요. 지하철 5·9호선 올림픽공원역 이용을 권해요
-              </p>
-            )}
+            {selLv === 3 && <p className="mt-1.5 text-[13px] font-medium text-lv3">{t.transitWarn}</p>}
           </div>
-          <ul className="flex flex-wrap gap-x-4 gap-y-2 text-[13px] text-ink-2" aria-label="범례">
-            {LEVEL_LABEL.map((l, i) => (
-              <li key={l} className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: LEVEL_COLOR[i] }} aria-hidden />
-                {l}
+          <ul className="flex flex-wrap gap-x-4 gap-y-2 text-[13px] text-ink-2">
+            {([0, 1, 2, 3] as const).map((lv) => (
+              <li key={lv} className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: LEVEL_COLOR[lv] }} aria-hidden />
+                {levelLabel(lang, lv)}
               </li>
             ))}
             {p.rainHours.length > 0 && (
               <li className="inline-flex items-center gap-1.5 font-medium text-rain">
                 <Drop size={10} />
-                비·눈 예보
+                {t.rainLegend}
               </li>
             )}
           </ul>
         </div>
+
         {p.holiday && p.holidayFx && (
-          <p className="mt-3 text-[13px] text-ink-3">
-            {p.holiday}이에요. 2025년 {p.holidayFx.kind === 'major' ? '설날·추석' : '공휴일'}은 같은 요일 평소보다 주차가{' '}
-            {Math.round((1 - p.holidayFx.factor) * 100)}% 적어서(공휴일 {p.holidayFx.days}일 중앙값) 하루 전체를 그만큼 낮췄어요
-          </p>
+          <p className="mt-3 text-[13px] text-ink-3">{holidayNote(lang, p.holiday, p.holidayFx)}</p>
         )}
         {rainFx && rainFx.factor < 1 && (
           <p className="mt-3 text-[13px] text-ink-3">
-            {p.rainCoarse
-              ? `${[p.rainHours.includes(6) && '오전', p.rainHours.includes(12) && '오후'].filter(Boolean).join('과 ')}에 비나 눈 예보(중기예보)가 있어요.`
-              : `${rainRange(p.rainHours)}에 비나 눈 예보가 있어요.`} 2025년 {[0, 6].includes(p.date.getDay()) ? '주말' : '평일'} 비 온 시간은 마른
-            날보다 주차가 {Math.round((1 - rainFx.factor) * 100)}% 적어서 그만큼 낮췄어요
+            {rainNote(lang, p.rainCoarse, p.rainHours, [0, 6].includes(p.date.getDay()), rainFx.factor)}
           </p>
         )}
         {p.showPlan && (
           <p className="mt-3 text-[13px] text-ink-3">
-            {showNote(p.showPlan)}
-            {p.events.length > 1 ? ` 같은 날 다른 공연 ${p.events.length - 1}건도 함께 열려 더 붐빌 수 있어요` : ''}
+            {showNote(lang, p.showPlan)}
+            {p.events.length > 1 ? multiShowNote(lang, p.events.length - 1) : ''}
           </p>
         )}
-        {p.liveCal && p.useLiveCal && <p className="mt-3 text-[13px] text-ink-3">{liveCalNote(p.liveCal)}</p>}
+        {p.liveCal && p.useLiveCal && <p className="mt-3 text-[13px] text-ink-3">{liveCalNote(lang, p.liveCal)}</p>}
       </Card>
     </section>
   )
@@ -245,12 +222,6 @@ function Toggle({ label, checked, onChange }: { label: string; checked: boolean;
       </span>
     </label>
   )
-}
-
-function dayWeatherText(w: DayWeather) {
-  const t = w.tmin !== null && w.tmax !== null ? `${w.tmin}°/${w.tmax}°` : ''
-  const pop = w.pop !== null && w.pop > 0 ? `강수확률 최고 ${w.pop}%` : ''
-  return ['날씨', w.sky, t, pop].filter(Boolean).join(' · ').replace('날씨 · ', '날씨 ')
 }
 
 /** 물방울 아이콘 (그래프와 날짜 칩에서 같은 모양) */
@@ -271,26 +242,28 @@ function DayStrip({
   selected: number
   onDay: (i: number) => void
 }) {
+  const { lang } = useLang()
   return (
-    <div role="tablist" aria-label="날짜 선택" className="-mx-1 flex snap-x gap-1.5 overflow-x-auto px-1 pb-2">
+    <div role="tablist" aria-label="Date selector" className="-mx-1 flex snap-x gap-1.5 overflow-x-auto px-1 pb-2">
       {days.map((d, i) => {
         const on = selected === i
         const red = d.holiday || d.date.getDay() === 0
         const wx = d.weather
         const wet = wx && (wx.rain || (wx.pop ?? 0) >= 60)
         const monthChange = (i > 0 && d.date.getMonth() !== days[i - 1].date.getMonth()) || d.date.getDate() === 1
+        const holName = translateHoliday(lang, d.holiday)
         return (
           <button
             key={i}
             role="tab"
             aria-selected={on}
-            aria-label={`${d.date.getMonth() + 1}월 ${d.date.getDate()}일${d.holiday ? ` ${d.holiday}` : ''}${d.show ? ', 공연 있음' : ''}${wet ? `, 비 예보` : ''}`}
+            aria-label={`${d.date.getMonth() + 1}/${d.date.getDate()}${holName ? ` ${holName}` : ''}${d.show ? ', show' : ''}${wet ? ', rain' : ''}`}
             onClick={() => onDay(i)}
             className={`flex w-[58px] shrink-0 snap-start flex-col items-center rounded-[12px] border px-1 pb-1.5 pt-2 transition-colors ${
               on ? 'border-ink bg-ink text-paper' : 'border-line bg-surface text-ink-2 hover:border-line-strong hover:text-ink'
             }`}
           >
-            <span className="text-[12px]">{i < DAYS.length ? DAYS[i] : WEEKDAY[d.date.getDay()]}</span>
+            <span className="text-[12px]">{formatDayShort(lang, i, d.date)}</span>
             <span className={`num font-semibold leading-tight ${monthChange ? 'text-[15px]' : 'text-[18px]'} ${red && !on ? 'text-lv3' : ''}`}>
               {monthChange ? `${d.date.getMonth() + 1}/${d.date.getDate()}` : d.date.getDate()}
             </span>
@@ -314,25 +287,112 @@ function pct(r: number) {
   return `${Math.round(Math.abs(r) * 100)}%`
 }
 
-/** 공연 반영 근거 문장 */
-function showNote(plan: ShowPlan & { event: ParkEvent | null }) {
-  const who = SCALE_TEXT[plan.scale]
+function holidayNote(lang: Lang, name: string, fx: { kind: 'major' | 'other'; factor: number; days: number }) {
+  const drop = Math.round((1 - fx.factor) * 100)
+  const hName = translateHoliday(lang, name) ?? name
+  if (lang === 'en') {
+    const kind = fx.kind === 'major' ? 'Seollal/Chuseok holidays' : 'public holidays'
+    return `${hName}: in 2025, ${kind} saw ${drop}% less parking than normal weekdays (${fx.days}-day median), so the full day is scaled down.`
+  }
+  if (lang === 'ja') {
+    const kind = fx.kind === 'major' ? '旧正月・秋夕' : '祝日'
+    return `${hName}です。2025年の${kind}は通常より駐車が${drop}%少なかったため（${fx.days}日中央値）、終日その分を下げています。`
+  }
+  if (lang === 'zh') {
+    const kind = fx.kind === 'major' ? '春节/中秋' : '法定节假日'
+    return `今天是${hName}。2025年${kind}停车量较平时少 ${drop}%（${fx.days}天中位数），已对全天预报相应下调。`
+  }
+  return `${hName}이에요. 2025년 ${fx.kind === 'major' ? '설날·추석' : '공휴일'}은 같은 요일 평소보다 주차가 ${drop}% 적어서(${fx.days}일 중앙값) 하루 전체를 그만큼 낮췄어요`
+}
+
+function rainNote(lang: Lang, coarse: boolean, hours: number[], weekend: boolean, factor: number) {
+  const drop = Math.round((1 - factor) * 100)
+  if (lang === 'en') {
+    const when = coarse
+      ? `${[hours.includes(6) && 'AM', hours.includes(12) && 'PM'].filter(Boolean).join(' & ')} rain/snow (mid-term forecast)`
+      : `Rain/snow expected ${rainRangeText(lang, hours)}`
+    return `${when}. In 2025, rainy ${weekend ? 'weekend' : 'weekday'} hours had ${drop}% less parking than dry days.`
+  }
+  if (lang === 'ja') {
+    const when = coarse
+      ? `${[hours.includes(6) && '午前', hours.includes(12) && '午後'].filter(Boolean).join('と')}に雨・雪予報(中期予報)`
+      : `${rainRangeText(lang, hours)}に雨・雪予報`
+    return `${when}です。2025年の${weekend ? '週末' : '平日'}の降雨時は晴天時より駐車が${drop}%少なかったため下方補正しました。`
+  }
+  if (lang === 'zh') {
+    const when = coarse
+      ? `${[hours.includes(6) && '上午', hours.includes(12) && '下午'].filter(Boolean).join('和')}预计雨雪（中期预报）`
+      : `${rainRangeText(lang, hours)}预计有雨雪`
+    return `${when}。2025年${weekend ? '周末' : '工作日'}降雨时段停车较晴天少 ${drop}%，已相应下调。`
+  }
+  const when = coarse
+    ? `${[hours.includes(6) && '오전', hours.includes(12) && '오후'].filter(Boolean).join('과 ')}에 비나 눈 예보(중기예보)가 있어요.`
+    : `${rainRangeText(lang, hours)}에 비나 눈 예보가 있어요.`
+  return `${when} 2025년 ${weekend ? '주말' : '평일'} 비 온 시간은 마른 날보다 주차가 ${drop}% 적어서 그만큼 낮췄어요`
+}
+
+function showNote(lang: Lang, plan: ShowPlan & { event: ParkEvent | null }) {
+  const who = scaleText(lang, plan.scale)
   if (plan.source === 'daytime' && plan.event) {
-    return `${plan.event.place.replace('올림픽공원 ', '')} 낮 공연이 ${hourLabel(plan.range[0])}에 시작해요. 2025년 낮·소규모 공연은 오후·저녁 기준표와 큰 차이가 없어 기준표를 그대로 썼어요`
+    const place = translatePlace(lang, plan.event.place)
+    const start = formatHour(lang, plan.range[0])
+    if (lang === 'en') return `Daytime show at ${place} starts at ${start}. 2025 daytime/smaller shows had minimal impact on overall occupancy.`
+    if (lang === 'ja') return `${place}の昼公演が${start}に開演します。2025年の昼・小規模公演は通常時と大差ないため基準表を適用しています。`
+    if (lang === 'zh') return `${place}日场演出于${start}开演。2025年日场及中小规模演出对整体停车影响较小，沿用基准表。`
+    return `${place} 낮 공연이 ${start}에 시작해요. 2025년 낮·소규모 공연은 오후·저녁 기준표와 큰 차이가 없어 기준표를 그대로 썼어요`
   }
   if (plan.source === 'fixed') {
     const up = plan.factors[plan.range[0]] - 1
+    if (lang === 'en') return `In 2025, ${who} shows saw ${formatPct(up)} higher parking (median), applied to 16:00–20:00 since start time could not be parsed.`
+    if (lang === 'ja') return `2025年の${who}公演は通常より${formatPct(up)}多かったため（中央値）、開演時刻不明分として16–20時に反映しています。`
+    if (lang === 'zh') return `2025年${who}演出时段停车较平时高 ${formatPct(up)}（中位数），因未能解析开演时间，已应用于16–20点。`
     return `2025년 ${who} 공연은 공연 시간대 주차가 같은 요일·시각보다 ${formatPct(up)} 많았어요(중앙값). 시작 시각을 읽지 못해 그 비율을 16–20시에 반영했어요`
   }
+
   const s = plan.range[0]
-  const intro =
-    plan.source === 'schedule' && plan.event
-      ? `${plan.event.place.replace('올림픽공원 ', '')} 공연이 ${hourLabel(s)}에 시작해요.`
-      : `${plan.weekend ? '주말' : '평일'} ${hourLabel(s)}에 ${who} 공연이 있다고 가정했어요.`
   let kMax = 0
   for (let k = -3; k <= 5; k++) if (s + k < 24 && plan.factors[s + k] > plan.factors[s + kMax]) kMax = k
   const fMax = plan.factors[s + kMax]
   const fMin = Math.min(...[0, 1, 2].filter((k) => s + k < 24).map((k) => plan.factors[s + k]))
+
+  if (lang === 'en') {
+    const place = plan.event ? translatePlace(lang, plan.event.place) : 'Olympic Park'
+    const intro =
+      plan.source === 'schedule' && plan.event
+        ? `${place} show starts at ${formatHour(lang, s)}.`
+        : `Simulating a ${plan.weekend ? 'weekend' : 'weekday'} ${who} show starting at ${formatHour(lang, s)}.`
+    if (fMax < 1.05) return `${intro} Similar 2025 shows (${plan.days}d) barely changed baseline occupancy.`
+    const when = kMax === 0 ? 'at start' : kMax > 0 ? `${kMax}h after start` : `${-kMax}h before start`
+    const dip = fMin < 0.95 ? ` dipped ${pct(1 - fMin)} during the show and` : ''
+    return `${intro} 2025 ${plan.weekend ? 'weekend' : 'weekday'} ${who} shows (${plan.days}d)${dip} peaked +${pct(fMax - 1)} ${when} (median).`
+  }
+  if (lang === 'ja') {
+    const place = plan.event ? translatePlace(lang, plan.event.place) : ''
+    const intro =
+      plan.source === 'schedule' && plan.event
+        ? `${place}公演が${formatHour(lang, s)}に開演します。`
+        : `${plan.weekend ? '週末' : '平日'}${formatHour(lang, s)}に${who}公演があると仮定しました。`
+    if (fMax < 1.05) return `${intro} 2025年の同規模公演(${plan.days}日)は通常とほぼ変わりませんでした。`
+    const when = kMax === 0 ? '開演時刻に' : kMax > 0 ? `開演${kMax}時間後に` : `開演${-kMax}時間前に`
+    const dip = fMin < 0.95 ? `公演中は普段より${pct(1 - fMin)}少なく、` : ''
+    return `${intro} 2025年${plan.weekend ? '週末' : '平日'}${who}公演(${plan.days}日)は${dip}${when}普段より${pct(fMax - 1)}多くなりました（中央値）。`
+  }
+  if (lang === 'zh') {
+    const place = plan.event ? translatePlace(lang, plan.event.place) : ''
+    const intro =
+      plan.source === 'schedule' && plan.event
+        ? `${place}演出将于${formatHour(lang, s)}开演。`
+        : `假设${plan.weekend ? '周末' : '工作日'}${formatHour(lang, s)}有${who}演出。`
+    if (fMax < 1.05) return `${intro} 2025年同类演出(${plan.days}天)停车量与平时接近。`
+    const when = kMax === 0 ? '开演时' : kMax > 0 ? `开演${kMax}小时后` : `开演前${-kMax}小时`
+    const dip = fMin < 0.95 ? `演出期间比平时少${pct(1 - fMin)}，` : ''
+    return `${intro} 2025年${plan.weekend ? '周末' : '工作日'}${who}演出(${plan.days}天)${dip}${when}较平时多${pct(fMax - 1)}（中位数）。`
+  }
+
+  const intro =
+    plan.source === 'schedule' && plan.event
+      ? `${plan.event.place.replace('올림픽공원 ', '')} 공연이 ${formatHour('ko', s)}에 시작해요.`
+      : `${plan.weekend ? '주말' : '평일'} ${formatHour('ko', s)}에 ${who} 공연이 있다고 가정했어요.`
   const when = kMax === 0 ? '공연 시작 시각에' : kMax > 0 ? `시작 ${kMax}시간 뒤` : `시작 ${-kMax}시간 전`
   const base = `2025년 ${plan.weekend ? '주말' : '평일'} ${who} 공연일(${plan.days}일)은`
   if (fMax < 1.05) return `${intro} ${base} 주차가 평소와 거의 같아서 예보도 거의 바뀌지 않아요`
@@ -340,11 +400,33 @@ function showNote(plan: ShowPlan & { event: ParkEvent | null }) {
   return `${intro} ${base}${dip} ${when} 평소보다 ${pct(fMax - 1)} 많았어요(중앙값). 시작 시각 기준 시간대별 비율을 반영했어요`
 }
 
-function liveCalNote(cal: LiveCalibration) {
+function multiShowNote(lang: Lang, extra: number) {
+  if (lang === 'en') return ` ${extra} other show(s) also run today, so traffic may be heavier.`
+  if (lang === 'ja') return ` 同日にほか${extra}件の公演も重なるため、さらに混雑する可能性があります。`
+  if (lang === 'zh') return ` 当天另有${extra}场演出同时举行，可能会更加拥挤。`
+  return ` 같은 날 다른 공연 ${extra}건도 함께 열려 더 붐빌 수 있어요`
+}
+
+function liveCalNote(lang: Lang, cal: LiveCalibration) {
   const diff = cal.ratio - 1
   const absPct = Math.round(Math.abs(diff) * 100)
+  const clk = formatClock(lang, cal.updatedAt)
+  const actual = fmtNum(lang, cal.actual)
+  const expected = fmtNum(lang, cal.expected)
+  if (lang === 'en') {
+    if (absPct <= 2) return `At ${clk}, live E2/S2/N2 parking (${actual} cars) closely matches baseline (${expected}, ${formatPct(diff)}).`
+    return `At ${clk}, live E2/S2/N2 parking (${actual}) is ${absPct}% ${diff >= 0 ? 'higher' : 'lower'} than expected (${expected}); next 3h decayed accordingly.`
+  }
+  if (lang === 'ja') {
+    if (absPct <= 2) return `${clk}時点の実測駐車(${actual}台)は基準予想(${expected}台)とほぼ一致(${formatPct(diff)})しています。`
+    return `${clk}時点の実測駐車(${actual}台)が基準予想(${expected}台)より${absPct}%${diff >= 0 ? '多く' : '少なく'}、今後3時間に減衰反映しました。`
+  }
+  if (lang === 'zh') {
+    if (absPct <= 2) return `${clk}实时停车（${actual}辆）与基准预期（${expected}辆）基本一致（差值 ${formatPct(diff)}）。`
+    return `${clk}实时停车（${actual}辆）比基准预期（${expected}辆）${diff >= 0 ? '多' : '少'} ${absPct}%，已衰减修正未来3小时预报。`
+  }
   const dir = diff >= 0 ? '많아' : '적어'
-  const head = `${clockText(cal.updatedAt)} 동2·남2·북2문 실시간 주차(${formatNum(cal.actual)}대)가 기준 예상(${formatNum(cal.expected)}대)보다`
+  const head = `${clk} 동2·남2·북2문 실시간 주차(${actual}대)가 기준 예상(${expected}대)보다`
   if (absPct <= 2) return `${head} 거의 같아(차이 ${formatPct(diff)}) 현재 흐름대로 향후 3시간 예보에 반영했어요`
   return `${head} ${absPct}% ${dir} 향후 3시간 예보에 서서히 반영했어요`
 }

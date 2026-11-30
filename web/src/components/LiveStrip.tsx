@@ -1,20 +1,22 @@
-import { formatNum } from '../lib/model'
-import { clockText, isLiveStale, type Live } from '../lib/live'
+import { T, fmtNum, formatClock, translatePeopleLevel, useLang } from '../lib/i18n'
+import { isLiveStale, type Live } from '../lib/live'
 
 /** 지금 상황: 실시간 주차 · 공원 안 인구 · 갱신 시각 */
 export function LiveStrip({ live, now }: { live: Live; now: Date }) {
+  const { lang } = useLang()
+  const t = T[lang]
   const items: { label: string; value: string; note?: string }[] = []
   if (live.parking) {
     items.push({
-      label: `지금 주차 (${live.parking.gates.join('·')}문)`,
-      value: `${formatNum(live.parking.sum)}대`,
+      label: t.liveParking,
+      value: t.carUnit ? `${fmtNum(lang, live.parking.sum)}${lang === 'en' ? ' ' : ''}${t.carUnit}` : fmtNum(lang, live.parking.sum),
     })
   }
   if (live.people) {
     items.push({
-      label: '지금 공원 안 사람',
-      value: `${formatNum(live.people.min)}–${formatNum(live.people.max)}명`,
-      note: live.people.level,
+      label: t.livePeople,
+      value: `${fmtNum(lang, live.people.min)}–${fmtNum(lang, live.people.max)}${t.peopleUnit}`,
+      note: translatePeopleLevel(lang, live.people.level),
     })
   }
   if (items.length === 0) return null
@@ -33,8 +35,7 @@ export function LiveStrip({ live, now }: { live: Live; now: Date }) {
         </div>
       ))}
       <p className="flex w-full items-end text-[12px] text-ink-3 sm:ml-auto sm:w-auto">
-        {stale ? md : ''}
-        {clockText(live.updatedAt)} 기준
+        {t.asOf(`${stale ? md : ''}${formatClock(lang, live.updatedAt)}`)}
       </p>
     </div>
   )

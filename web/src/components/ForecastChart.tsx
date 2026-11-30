@@ -1,6 +1,7 @@
 import { motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
-import { LEVEL_COLOR, LEVEL_LABEL, OPEN_FROM, OPEN_TO, hourLabel, levelOf, type SiteData } from '../lib/model'
+import { T, formatHour, formatShortHour, levelLabelCompact, useLang } from '../lib/i18n'
+import { LEVEL_COLOR, OPEN_FROM, OPEN_TO, levelOf, type Level, type SiteData } from '../lib/model'
 
 type Props = {
   site: SiteData
@@ -29,7 +30,6 @@ function useWidth() {
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    // 숨겨진 동안 폭 0이 오면 무시 (음수 크기 막대 방지)
     const ro = new ResizeObserver(([e]) => e.contentRect.width > 0 && setW(Math.round(e.contentRect.width)))
     ro.observe(el)
     return () => ro.disconnect()
@@ -38,12 +38,13 @@ function useWidth() {
 }
 
 export function ForecastChart({ site, values, hour, onHour, nowHour, withShow, animKey, rainHours, pops, showRange, showLabel }: Props) {
+  const { lang } = useLang()
+  const t = T[lang]
   const [wrapRef, W] = useWidth()
   const narrow = W < 480
   const H = narrow ? 220 : 260
-  const PAD_R = narrow ? 60 : 64
+  const PAD_R = lang === 'ko' ? (narrow ? 60 : 64) : narrow ? 70 : 78
   const hours = Array.from({ length: OPEN_TO - OPEN_FROM + 1 }, (_, i) => OPEN_FROM + i)
-  // 물방울·강수확률을 막대 위에 그릴 자리를 남긴다
   const max = Math.max(site.thresholds[2], ...hours.map((h) => values[h])) * (rainHours.length ? 1.25 : 1.08)
   const plotW = W - PAD_L - PAD_R
   const plotH = H - PAD_T - PAD_B
@@ -61,14 +62,14 @@ export function ForecastChart({ site, values, hour, onHour, nowHour, withShow, a
         viewBox={`0 0 ${W} ${H}`}
         className="block h-auto w-full select-none"
         role="img"
-        aria-label="시간대별 예상 혼잡도 막대그래프"
+        aria-label={t.chartAria}
       >
         {/* 등급 기준선 */}
-        {site.thresholds.map((t, i) => (
-          <g key={t}>
-            <line x1={PAD_L} x2={W - PAD_R + 8} y1={y(t)} y2={y(t)} stroke="var(--color-line-strong)" strokeDasharray="2 4" />
-            <text x={W - PAD_R + 12} y={y(t) + 4} fontSize="12" fill="var(--color-ink-3)">
-              {narrow ? LEVEL_LABEL[i + 1].replace('매우 ', '매우') : LEVEL_LABEL[i + 1]}
+        {site.thresholds.map((th, i) => (
+          <g key={th}>
+            <line x1={PAD_L} x2={W - PAD_R + 8} y1={y(th)} y2={y(th)} stroke="var(--color-line-strong)" strokeDasharray="2 4" />
+            <text x={W - PAD_R + 12} y={y(th) + 4} fontSize={narrow ? '10.5' : '11.5'} fill="var(--color-ink-3)">
+              {levelLabelCompact(lang, (i + 1) as Level, narrow)}
             </text>
           </g>
         ))}
@@ -165,8 +166,8 @@ export function ForecastChart({ site, values, hour, onHour, nowHour, withShow, a
         {nowHour !== null && nowHour >= OPEN_FROM && nowHour <= OPEN_TO && (
           <g pointerEvents="none">
             <circle cx={x(nowHour) + barW / 2} cy={PAD_T + plotH + 7} r={3} fill="var(--color-park)" />
-            <text x={x(nowHour) + barW / 2} y={H - 6} textAnchor="middle" fontSize="12" fontWeight="600" fill="var(--color-park)">
-              지금
+            <text x={x(nowHour) + barW / 2} y={H - 6} textAnchor="middle" fontSize="11" fontWeight="600" fill="var(--color-park)">
+              {t.chartNow}
             </text>
           </g>
         )}
@@ -175,15 +176,15 @@ export function ForecastChart({ site, values, hour, onHour, nowHour, withShow, a
         {hours
           .filter((h) => h % (narrow ? 6 : 3) === 0 && (nowHour === null || Math.abs(h - nowHour) > 1))
           .map((h) => (
-            <text key={h} x={x(h) + barW / 2} y={H - 6} textAnchor="middle" fontSize="12" fill="var(--color-ink-3)" className="num">
-              {h}시
+            <text key={h} x={x(h) + barW / 2} y={H - 6} textAnchor="middle" fontSize="11" fill="var(--color-ink-3)" className="num">
+              {formatShortHour(lang, h)}
             </text>
           ))}
       </svg>
 
       {/* 키보드 접근용 시간 선택 */}
       <label className="sr-only" htmlFor="hour-select">
-        시간 선택
+        {t.hourSelectLabel}
       </label>
       <select
         id="hour-select"
@@ -193,7 +194,7 @@ export function ForecastChart({ site, values, hour, onHour, nowHour, withShow, a
       >
         {hours.map((h) => (
           <option key={h} value={h}>
-            {hourLabel(h)}
+            {formatHour(lang, h)}
           </option>
         ))}
       </select>

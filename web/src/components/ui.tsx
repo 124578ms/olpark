@@ -1,31 +1,35 @@
 import { animate, useInView, useMotionValue, useTransform, motion } from 'motion/react'
 import { useEffect, useRef, type ReactNode } from 'react'
-import { LEVEL_COLOR, LEVEL_LABEL, type Level } from '../lib/model'
+import { gateName, levelLabel, useLang } from '../lib/i18n'
+import { LEVEL_COLOR, type Level } from '../lib/model'
 
 /** 시그니처: 공원 안내판 같은 출입문 표지 */
 export function GateChip({ gate, size = 'md' }: { gate: string; size?: 'sm' | 'md' }) {
+  const { lang } = useLang()
+  const label = gateName(lang, gate)
   const s = size === 'sm' ? 'h-6 px-2 text-[13px]' : 'h-8 px-3 text-[15px]'
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-md bg-sign font-medium text-white ${s}`}
-      aria-label={`${gate}문`}
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md bg-sign font-medium text-white ${s}`}
+      aria-label={label}
     >
-      <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden className="opacity-70">
+      <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden className="shrink-0 opacity-70">
         <path d="M1 9V4.5L5 1l4 3.5V9" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
       </svg>
-      {gate}문
+      {label}
     </span>
   )
 }
 
 export function LevelBadge({ level }: { level: Level }) {
+  const { lang } = useLang()
   const dark = level >= 2
   return (
     <span
-      className="inline-flex h-7 items-center rounded-md px-2.5 text-[14px] font-medium"
+      className="inline-flex h-7 items-center whitespace-nowrap rounded-md px-2.5 text-[14px] font-medium"
       style={{ background: LEVEL_COLOR[level], color: dark ? '#fff' : 'var(--color-ink)' }}
     >
-      {LEVEL_LABEL[level]}
+      {levelLabel(lang, level)}
     </span>
   )
 }

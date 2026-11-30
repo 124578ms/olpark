@@ -1,22 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { formatDistance, gateDistances, nearestGate, projectUserLocation, type UserLocation } from '../lib/geo'
+import { T, fmtNum, formatHour, gateName, parkingFeesText, useLang, venueGuideText } from '../lib/i18n'
 import type { ParkEvent } from '../lib/live'
-import { PARKING_FEES, VENUES_GUIDE, formatNum, hourLabel, venueFromPlace, type GateLoad, type VenueId } from '../lib/model'
+import { VENUES_GUIDE, venueFromPlace, type GateLoad, type VenueId } from '../lib/model'
 import { ParkMap } from './ParkMap'
 import { Card, GateChip, SectionHead } from './ui'
-
-function relativeText(r: number) {
-  if (r < 0.8) return '평소보다 한산'
-  if (r > 1.2) return '평소보다 붐빔'
-  return '평소 수준'
-}
-
-function geoErrorMessage(code: number): string {
-  if (code === 1) return '위치 권한이 거부되었어요. 브라우저 설정에서 위치 권한을 허용해 주세요'
-  if (code === 2) return '현재 위치 신호를 잡지 못했어요. 잠시 후 다시 시도해 주세요'
-  if (code === 3) return '위치 확인 시간이 초과되었어요. 다시 시도해 주세요'
-  return '위치를 불러오지 못했어요'
-}
 
 export function Gates({
   loads,
@@ -35,8 +23,12 @@ export function Gates({
   onVenue: (id: VenueId) => void
   events: ParkEvent[]
 }) {
+  const { lang } = useLang()
+  const t = T[lang]
+  const fees = parkingFeesText(lang)
   const maxShare = Math.max(...loads.map((g) => g.share))
   const guide = VENUES_GUIDE.find((v) => v.id === venueId) ?? VENUES_GUIDE[0]
+  const guideTxt = venueGuideText(lang, guide.id)
   const eventVenues = new Set(events.map((e) => venueFromPlace(e.place)).filter((v): v is VenueId => v !== null))
 
   const [watching, setWatching] = useState(false)
@@ -60,7 +52,7 @@ export function Gates({
       return
     }
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      setLocError('이 브라우저는 위치 기능을 지원하지 않아요')
+      setLocError(t.locUnsupported)
       return
     }
     setLocError(null)
@@ -75,7 +67,7 @@ export function Gates({
         })
       },
       (err) => {
-        setLocError(geoErrorMessage(err.code))
+        setLocError(err.code === 1 ? t.locErr1 : err.code === 2 ? t.locErr2 : err.code === 3 ? t.locErr3 : t.locErrOther)
         stopWatch()
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 },
@@ -88,15 +80,16 @@ export function Gates({
   const near = useMemo(() => (dists ? nearestGate(dists) : null), [dists])
   const proj = useMemo(() => (userLoc ? projectUserLocation(userLoc.lat, userLoc.lng) : null), [userLoc])
 
+  const relativeText = (r: number) => (r < 0.8 ? t.relQuiet : r > 1.2 ? t.relBusy : t.relNormal)
+
   return (
     <section aria-labelledby="gates" className="pt-20 sm:pt-28">
-      <SectionHead id="gates" title="어느 문으로 들어갈까">
-        2025년 차량 {formatNum(rows)}대의 입차 기록에서 {hourLabel(hour)}에 각 출입문으로 들어온 비율이에요. 그래프에서 다른
-        시간을 누르거나 가려는 곳을 고르면 추천 문이 바뀌어요
+      <SectionHead id="gates" title={t.gatesTitle}>
+        {t.gatesDesc(fmtNum(lang, rows), formatHour(lang, hour))}
       </SectionHead>
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="목적지 선택">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Destination selector">
           {VENUES_GUIDE.map((v) => {
             const on = v.id === venueId
             const hasEvent = eventVenues.has(v.id)
@@ -110,8 +103,8 @@ export function Gates({
                   on ? 'border-ink bg-ink text-paper' : 'border-line bg-surface text-ink-2 hover:border-line-strong hover:text-ink'
                 }`}
               >
-                {v.label}
-                {hasEvent && <span className={`h-1.5 w-1.5 rounded-full ${on ? 'bg-lv1' : 'bg-park'}`} title="선택한 날 공연 있음" />}
+                {venueGuideText(lang, v.id).label}
+                {hasEvent && <span className={`h-1.5 w-1.5 rounded-full ${on ? 'bg-lv1' : 'bg-park'}`} />}
               </button>
             )
           })}
@@ -131,7 +124,7 @@ export function Gates({
             className={`h-2 w-2 rounded-full ${watching ? 'animate-pulse bg-white' : 'bg-[#2563eb]'}`}
             aria-hidden
           />
-          {watching ? (userLoc ? '내 위치 추적 중 · 끄기' : '위치 찾는 중…') : '내 위치 보기'}
+          {watching ? (userLoc ? t.locTracking : t.locFinding) : t.locWatch}
         </button>
       </div>
 
@@ -141,22 +134,18 @@ export function Gates({
           {userLoc && dists && near && proj ? (
             <div className="mx-1 mt-2 rounded-xl bg-sunk px-3 py-2 text-[12px] leading-relaxed text-ink-2">
               <p className="font-medium text-ink">
-                {proj.inside
-                  ? `내 위치 표시 중 (오차 ±${Math.round(userLoc.accuracy)}m)`
-                  : `현재 공원 밖(약 ${formatDistance(proj.centerDistM)})에 있어요`}
-                {' · '}가장 가까운 문 <strong className="text-ink">{near.gate}문</strong>(약 {formatDistance(near.meters)})
-                {' · '}추천 <strong className="text-sign">{best.gate}문</strong>(약 {formatDistance(dists[best.gate])})
+                {proj.inside ? t.locInside(Math.round(userLoc.accuracy)) : t.locOutside(formatDistance(proj.centerDistM))}
+                {' · '}
+                {t.locNearest(gateName(lang, near.gate), formatDistance(near.meters))}
+                {' · '}
+                {t.locRec(gateName(lang, best.gate), formatDistance(dists[best.gate]))}
               </p>
-              <p className="mt-0.5 text-[11px] text-ink-3">
-                약도는 축척이 없는 안내도라 실제 위치와 약간의 오차가 있을 수 있어요
-              </p>
+              <p className="mt-0.5 text-[11px] text-ink-3">{t.locMapCaveat}</p>
             </div>
           ) : locError ? (
             <p className="px-2 pb-1 pt-2 text-[12px] text-lv3">{locError}</p>
           ) : (
-            <p className="px-2 pb-1 pt-2 text-[12px] text-ink-3">
-              공원 주차 안내도의 배치를 따라 그린 약도예요. 원이 클수록 그 시간에 많이 들어온 문이에요
-            </p>
+            <p className="px-2 pb-1 pt-2 text-[12px] text-ink-3">{t.mapDefaultCaveat}</p>
           )}
         </Card>
 
@@ -164,8 +153,10 @@ export function Gates({
           <div>
             <div className="flex items-center justify-between gap-3">
               <p className="text-[15px] font-medium">
-                {hourLabel(hour)} 출입문별 입차 비율
-                {guide.id !== 'all' && <span className="ml-1.5 text-[13px] font-normal text-ink-3">· {guide.label} 기준</span>}
+                {t.gateListTitle(formatHour(lang, hour))}
+                {guide.id !== 'all' && (
+                  <span className="ml-1.5 text-[13px] font-normal text-ink-3">{t.gateListVenueSuffix(guideTxt.label)}</span>
+                )}
               </p>
               <GateChip gate={best.gate} size="sm" />
             </div>
@@ -174,8 +165,10 @@ export function Gates({
                 const isNear = guide.gates?.includes(g.gate)
                 const distM = dists?.[g.gate]
                 return (
-                  <li key={g.gate} className="grid grid-cols-[56px_1fr_56px] items-center gap-3 border-t border-line py-2.5 first:border-t-0">
-                    <span className={`text-[14px] ${g.gate === best.gate ? 'font-semibold text-sign' : 'text-ink'}`}>{g.gate}문</span>
+                  <li key={g.gate} className="grid grid-cols-[76px_1fr_52px] items-center gap-3 border-t border-line py-2.5 first:border-t-0">
+                    <span className={`truncate text-[13px] sm:text-[14px] ${g.gate === best.gate ? 'font-semibold text-sign' : 'text-ink'}`}>
+                      {gateName(lang, g.gate)}
+                    </span>
                     <span className="flex flex-col gap-1.5">
                       <span className="h-1.5 rounded-full bg-sunk">
                         <span
@@ -185,8 +178,8 @@ export function Gates({
                       </span>
                       <span className="flex flex-wrap items-center gap-1.5 text-[12px] text-ink-3">
                         <span>{relativeText(g.relative)}</span>
-                        {isNear && <span className="rounded bg-sunk px-1.5 py-px text-[11px] text-ink-2">가까움</span>}
-                        {distM !== undefined && <span className="num text-[#2563eb]">약 {formatDistance(distM)}</span>}
+                        {isNear && <span className="rounded bg-sunk px-1.5 py-px text-[11px] text-ink-2">{t.nearBadge}</span>}
+                        {distM !== undefined && <span className="num text-[#2563eb]">{t.distApprox(formatDistance(distM))}</span>}
                       </span>
                     </span>
                     <span className="num text-right text-[14px] text-ink-2">{(g.share * 100).toFixed(1)}%</span>
@@ -196,23 +189,23 @@ export function Gates({
             </ul>
             <p className="mt-2 text-[12px] leading-relaxed text-ink-3">
               {guide.gates
-                ? `${guide.label}에서 가까운 문(${guide.gates.join('·')}문) 중 이 시간에 평소보다 가장 한산한 문을 추천해요`
-                : '추천 문은 이용 비율 3% 이상인 문 중에서, 이 시간에 평소보다 가장 한산한 문이에요'}
+                ? t.gateRuleVenue(guideTxt.label, guide.gates.map((g) => gateName(lang, g)).join('·'))
+                : t.gateRuleAll}
             </p>
           </div>
 
           <div className="mt-4 rounded-xl bg-sunk p-3.5 text-[12px] leading-relaxed text-ink-2">
-            <p className="font-medium text-ink">대중교통 · 주차요금 안내</p>
+            <p className="font-medium text-ink">{fees.title}</p>
             <p className="mt-1">
-              <span className="text-ink-3">지하철 </span>
-              {guide.subway}
+              <span className="text-ink-3">{fees.subwayLabel}</span>
+              {guideTxt.subway}
             </p>
             <p className="mt-1">
-              <span className="text-ink-3">주차요금 </span>
-              {PARKING_FEES.small} · {PARKING_FEES.large}
+              <span className="text-ink-3">{fees.feeLabel}</span>
+              {fees.small} · {fees.large}
             </p>
             <p className="mt-1 text-ink-3">
-              {PARKING_FEES.discount} · {PARKING_FEES.note}
+              {fees.discount} · {fees.note}
             </p>
           </div>
         </Card>

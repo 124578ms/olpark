@@ -4,6 +4,7 @@ import { Forecast } from './components/Forecast'
 import { Gates } from './components/Gates'
 import { ShowImpact } from './components/ShowImpact'
 import { ShowSchedule } from './components/ShowSchedule'
+import { LANG_OPTIONS, T, useLang, type Lang } from './lib/i18n'
 import {
   applyLiveCalibration,
   computeLiveCalibration,
@@ -31,15 +32,9 @@ import {
   type VenueId,
 } from './lib/model'
 
-const NAV = [
-  { href: '#answer', label: '예보' },
-  { href: '#schedule', label: '공연 일정', short: '일정' },
-  { href: '#gates', label: '출입문' },
-  { href: '#shows', label: '공연 영향', short: '영향' },
-  { href: '#method', label: '데이터' },
-]
-
 export default function App() {
+  const { lang, setLang } = useLang()
+  const t = T[lang]
   const [site, setSite] = useState<SiteData | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [dayOffset, setDayOffset] = useState(0)
@@ -49,6 +44,17 @@ export default function App() {
   const [live, setLive] = useState<Live | null>(null)
   const [useLiveCal, setUseLiveCal] = useState(true)
   const [venueId, setVenueId] = useState<VenueId>('all')
+
+  const nav = useMemo(
+    () => [
+      { href: '#answer', label: t.navForecast },
+      { href: '#schedule', label: t.navSchedule, short: t.navScheduleShort },
+      { href: '#gates', label: t.navGates },
+      { href: '#shows', label: t.navShows, short: t.navShowsShort },
+      { href: '#method', label: t.navMethod },
+    ],
+    [t],
+  )
 
   useEffect(() => {
     loadSite().then(setSite, (e: Error) => setError(e.message))
@@ -100,31 +106,68 @@ export default function App() {
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-10 border-b border-line bg-paper/90 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-[1080px] items-center justify-between px-4 sm:px-8">
-          <a href="#answer" className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-[16px] font-semibold tracking-[-0.01em]">
+        <div className="mx-auto flex h-14 max-w-[1080px] items-center justify-between gap-2 px-4 sm:px-8">
+          <a href="#answer" className="inline-flex min-w-0 shrink-0 items-center gap-2 whitespace-nowrap text-[15px] font-semibold tracking-[-0.01em] sm:text-[16px]">
             <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width={22} height={22} />
-            올팍 언제 갈까
+            <span className="truncate max-w-[130px] sm:max-w-none">{t.brand}</span>
           </a>
-          <nav aria-label="섹션" className="flex gap-3 whitespace-nowrap text-[13px] text-ink-2 sm:gap-6 sm:text-[14px]">
-            {NAV.map((n) => (
-              <a key={n.href} href={n.href} className="transition-colors hover:text-ink">
-                {'short' in n && n.short ? (
-                  <>
-                    <span className="sm:hidden">{n.short}</span>
-                    <span className="hidden sm:inline">{n.label}</span>
-                  </>
-                ) : (
-                  n.label
-                )}
-              </a>
-            ))}
-          </nav>
+
+          <div className="flex items-center gap-2.5 sm:gap-5">
+            <nav aria-label="Section navigation" className="flex gap-2.5 whitespace-nowrap text-[12px] text-ink-2 sm:gap-5 sm:text-[14px]">
+              {nav.map((n) => (
+                <a key={n.href} href={n.href} className="transition-colors hover:text-ink">
+                  {'short' in n && n.short ? (
+                    <>
+                      <span className="sm:hidden">{n.short}</span>
+                      <span className="hidden sm:inline">{n.label}</span>
+                    </>
+                  ) : (
+                    n.label
+                  )}
+                </a>
+              ))}
+            </nav>
+
+            {/* 데스크톱: 4개 국어 버튼 */}
+            <div className="hidden items-center rounded-lg border border-line bg-surface p-0.5 md:inline-flex" role="group" aria-label="Language">
+              {LANG_OPTIONS.map((o) => {
+                const active = lang === o.id
+                return (
+                  <button
+                    key={o.id}
+                    type="button"
+                    onClick={() => setLang(o.id)}
+                    aria-pressed={active}
+                    className={`rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
+                      active ? 'bg-ink text-paper' : 'text-ink-2 hover:text-ink'
+                    }`}
+                  >
+                    {o.label}
+                  </button>
+                )
+              })}
+            </div>
+
+            {/* 모바일: 컴팩트 언어 선택 */}
+            <select
+              aria-label="Language"
+              value={lang}
+              onChange={(e) => setLang(e.target.value as Lang)}
+              className="rounded-md border border-line bg-surface px-1.5 py-1 text-[11px] font-medium text-ink md:hidden"
+            >
+              {LANG_OPTIONS.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.short}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </header>
 
       <main className="mx-auto max-w-[1080px] px-4 pb-24 sm:px-8">
         {error && <p className="pt-16 text-ink-2">{error}</p>}
-        {!site && !error && <p className="pt-16 text-ink-3">예보를 불러오는 중이에요</p>}
+        {!site && !error && <p className="pt-16 text-ink-3">{t.loading}</p>}
         {site && loads.length > 0 && bestGate && (
           <>
             <Forecast
@@ -187,8 +230,8 @@ export default function App() {
 
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-[1080px] flex-col gap-2 px-4 py-8 text-[13px] text-ink-3 sm:px-8">
-          <p>출처: 한국체육산업개발(주) 공공데이터(공공데이터포털·문화공공데이터광장), 기상청 단기·중기예보·ASOS, 한국천문연구원 특일 정보, 서울시 실시간 도시데이터. 예보는 과거 기록에 기반한 추정이에요</p>
-          <p>2026 공공데이터 활용 경진대회 출품작</p>
+          <p>{t.footerSource}</p>
+          <p>{t.footerComp}</p>
         </div>
       </footer>
     </div>

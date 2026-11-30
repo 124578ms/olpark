@@ -1,4 +1,5 @@
 import { formatDistance, projectUserLocation, type UserLocation } from '../lib/geo'
+import { T, gateMapLabel, gateShort, translatePlace, useLang } from '../lib/i18n'
 import type { GateLoad } from '../lib/model'
 
 // 올림픽공원 약도. 한국체육산업개발 공원 주차 안내도의 배치를 따라 직접 그렸어요(정북 방향 아님, 축척 없음).
@@ -35,7 +36,7 @@ const STATIONS: { name: string; x: number; y: number; lines: { n: string; c: str
   { name: '몽촌토성역', x: 30, y: 700, lines: [{ n: '8', c: '#E6186C' }], anchor: 'start', lx: 26, ly: 8 },
 ]
 
-function Venue({ v, active }: { v: (typeof VENUES)[number]; active: boolean }) {
+function Venue({ v, label, active }: { v: (typeof VENUES)[number]; label: string; active: boolean }) {
   const common = {
     fill: active ? '#edf4f0' : v.main ? '#ffffff' : '#f8f6f0',
     stroke: active ? 'var(--color-park)' : v.main ? 'var(--color-sign)' : '#cbc5b6',
@@ -43,7 +44,6 @@ function Venue({ v, active }: { v: (typeof VENUES)[number]; active: boolean }) {
   }
   return (
     <g>
-      {/* 그림자 */}
       {v.rect ? (
         <rect x={v.x - v.rx} y={v.y - v.ry + 6} width={v.rx * 2} height={v.ry * 2} rx={8} fill="rgb(28 32 29 / 0.07)" />
       ) : (
@@ -62,11 +62,11 @@ function Venue({ v, active }: { v: (typeof VENUES)[number]; active: boolean }) {
         x={v.x}
         y={v.y + (v.ly ?? v.ry + 26)}
         textAnchor="middle"
-        fontSize={active || v.main ? 24 : 19}
+        fontSize={active || v.main ? 23 : 18}
         fontWeight={active || v.main ? 700 : 500}
         fill={active ? 'var(--color-park)' : v.main ? 'var(--color-sign)' : 'var(--color-ink-2)'}
       >
-        {v.name}
+        {label}
       </text>
     </g>
   )
@@ -85,19 +85,21 @@ export function ParkMap({
   nearGates?: string[] | null
   userLoc?: UserLocation | null
 }) {
+  const { lang } = useLang()
+  const t = T[lang]
   const share = Object.fromEntries(loads.map((g) => [g.gate, g.share]))
   const maxShare = Math.max(...loads.map((g) => g.share))
   const proj = userLoc ? projectUserLocation(userLoc.lat, userLoc.lng) : null
   return (
     <div className="relative">
-      <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label="올림픽공원 약도와 차량 출입문 위치">
+      <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label={t.mapAria}>
         {/* 둘레 도로 */}
         <rect width={W} height={H} rx={18} fill="var(--color-road)" />
-        <text className="map-minor" x={W / 2 + 60} y={H - 20} textAnchor="middle" fontSize="18" fill="var(--color-ink-3)" letterSpacing="2">
-          위례성대로
+        <text className="map-minor" x={W / 2 + 60} y={H - 20} textAnchor="middle" fontSize="18" fill="var(--color-ink-3)" letterSpacing="1.5">
+          {translatePlace(lang, '위례성대로')}
         </text>
-        <text className="map-minor" x={22} y={250} fontSize="18" fill="var(--color-ink-3)" letterSpacing="2" transform="rotate(-90 22 250)" textAnchor="middle">
-          올림픽로
+        <text className="map-minor" x={22} y={250} fontSize="18" fill="var(--color-ink-3)" letterSpacing="1.5" transform="rotate(-90 22 250)" textAnchor="middle">
+          {translatePlace(lang, '올림픽로')}
         </text>
 
         {/* 공원 바닥 */}
@@ -142,30 +144,30 @@ export function ParkMap({
             <circle cx={cx - 4} cy={cy - 4} r={6} fill="#a9d29a" />
           </g>
         ))}
-        <text x={370} y={330} textAnchor="middle" fontSize="26" fontWeight="600" fill="var(--color-park)" opacity="0.85">
-          몽촌토성
+        <text x={370} y={330} textAnchor="middle" fontSize="25" fontWeight="600" fill="var(--color-park)" opacity="0.85">
+          {translatePlace(lang, '몽촌토성')}
         </text>
 
         {/* 몽촌호수(해자)와 88호수 */}
         <path d="M128 205 C 100 320, 118 470, 205 560 C 282 628, 420 648, 560 596" fill="none" stroke="var(--color-water)" strokeWidth="32" strokeLinecap="round" />
         <path d="M562 112 C 598 92, 640 124, 634 176 C 628 222, 600 254, 572 238 C 548 206, 544 144, 562 112 Z" fill="var(--color-water)" />
         <text className="map-minor" x={598} y={180} textAnchor="middle" fontSize="17" fill="var(--color-rain)">
-          88호수
+          {translatePlace(lang, '88호수')}
         </text>
         <text className="map-minor" x={300} y={616} textAnchor="middle" fontSize="17" fill="var(--color-rain)">
-          몽촌호수
+          {translatePlace(lang, '몽촌호수')}
         </text>
 
         {/* 평화의문 */}
         <g transform="translate(190 660)">
           <path d="M-46 8 L-10 -22 L-10 8 Z M46 8 L10 -22 L10 8 Z" fill="#f8f6f0" stroke="#cbc5b6" strokeWidth="2" />
-          <text className="map-minor" x={0} y={34} textAnchor="middle" fontSize="19" fontWeight="500" fill="var(--color-ink-2)">
-            평화의문
+          <text className="map-minor" x={0} y={34} textAnchor="middle" fontSize="18" fontWeight="500" fill="var(--color-ink-2)">
+            {translatePlace(lang, '평화의문')}
           </text>
         </g>
 
         {VENUES.map((v) => (
-          <Venue key={v.name} v={v} active={highlightVenue === v.name} />
+          <Venue key={v.name} v={v} label={translatePlace(lang, v.name)} active={highlightVenue === v.name} />
         ))}
 
         {/* 지하철역 */}
@@ -179,8 +181,8 @@ export function ParkMap({
                 </text>
               </g>
             ))}
-            <text className="map-minor" x={s.x + s.lx} y={s.y + s.ly} textAnchor={s.anchor} fontSize="18" fontWeight="500" fill="var(--color-ink-2)">
-              {s.name}
+            <text className="map-minor" x={s.x + s.lx} y={s.y + s.ly} textAnchor={s.anchor} fontSize="17" fontWeight="500" fill="var(--color-ink-2)">
+              {translatePlace(lang, s.name)}
             </text>
           </g>
         ))}
@@ -230,12 +232,12 @@ export function ParkMap({
           }}
         >
           <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[#2563eb] px-2 py-0.5 text-[11px] font-semibold text-white shadow-sm">
-            {proj.inside ? '내 위치' : `내 위치 방향 · ${formatDistance(proj.centerDistM)}`}
+            {proj.inside ? t.mapMyLoc : t.mapMyDir(formatDistance(proj.centerDistM))}
           </span>
         </div>
       )}
 
-      {/* 출입문 표지: 글자가 작아지지 않게 HTML로 겹쳐 올린다 */}
+      {/* 출입문 표지 */}
       {Object.entries(GATES).map(([g, p]) => {
         const isBest = g === best.gate
         const s = share[g]
@@ -246,7 +248,9 @@ export function ParkMap({
             style={{ left: `${(p.x / W) * 100}%`, top: `${(p.y / H) * 100}%` }}
           >
             {isBest && (
-              <span className="mb-0.5 rounded-[5px] bg-sign px-1.5 py-px text-[10px] font-semibold text-white sm:text-[11px]">추천</span>
+              <span className="mb-0.5 rounded-[5px] bg-sign px-1.5 py-px text-[10px] font-semibold text-white sm:text-[11px]">
+                {t.mapRecBadge}
+              </span>
             )}
             <span
               className={`inline-flex items-baseline gap-1 whitespace-nowrap rounded-md border px-1.5 py-0.5 text-[11px] font-semibold shadow-[0_1px_2px_rgb(0_0_0/0.12)] sm:px-2 sm:py-1 sm:text-[13px] ${
@@ -254,8 +258,8 @@ export function ParkMap({
               }`}
             >
               <span>
-                {g}
-                <span className="hidden sm:inline">문</span>
+                <span className="sm:hidden">{gateShort(lang, g)}</span>
+                <span className="hidden sm:inline">{gateMapLabel(lang, g)}</span>
               </span>
               {s !== undefined && (
                 <span className={`num hidden text-[11px] font-medium sm:inline ${isBest ? 'text-white/75' : 'text-ink-3'}`}>
