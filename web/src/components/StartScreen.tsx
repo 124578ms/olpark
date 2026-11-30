@@ -15,7 +15,7 @@ export function StartScreen({ textScale, onTextScale, onEnterMenu }: StartScreen
   const { lang, setLang } = useLang()
 
   return (
-    <div className="relative flex min-h-screen flex-col justify-between overflow-hidden bg-white px-4 py-5 text-[#1b6b4b] sm:px-6 sm:py-8">
+    <div className="relative flex min-h-[100dvh] flex-col justify-between overflow-hidden bg-white px-4 py-5 text-[#1b6b4b] sm:px-6 sm:py-8">
       <CosmosBloomBackdrop />
 
       {/* Top bar: ONLY language & font size controls */}
