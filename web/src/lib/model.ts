@@ -13,6 +13,23 @@ export type Show = {
   uplift: number | null
 }
 
+export type ValidationMetrics = {
+  mae: number
+  medAe: number
+  medApe: number
+  exactLevel: number
+  withinOneLevel: number
+}
+
+export type ValidationSummary = {
+  days: number
+  hours: number
+  baseline: ValidationMetrics
+  full: ValidationMetrics
+  showEvening: { hours: number; baselineMae: number; fullMae: number }
+  holiday: { hours: number; baselineMae: number; fullMae: number }
+}
+
 export type SiteData = {
   generatedAt: string
   source: {
@@ -35,6 +52,7 @@ export type SiteData = {
   /** 공연 시작 시각 기준 n시간 전후의 주차 / 같은 요일 기준 (2025년, 규모·평일/주말별 중앙값) */
   showProfile?: Partial<Record<Scale, Partial<Record<'weekday' | 'weekend', { days: number; factor: Record<string, number> }>>>> | null
   holidayEffect?: Partial<Record<HolidayKind, { factor: number; days: number }>> | null
+  validation?: ValidationSummary | null
   showEffect: {
     hours: number
     meanUplift: number | null
@@ -118,8 +136,8 @@ export type ShowPlan = {
   scale: Scale
   weekend: boolean
   days: number
-  /** 일정에서 읽은 시각인지, 평소 공연 시간 가정인지 */
-  source: 'schedule' | 'typical' | 'fixed'
+  /** 일정에서 읽은 시각인지, 평소 공연 시간 가정인지, 낮 공연인지 */
+  source: 'schedule' | 'typical' | 'fixed' | 'daytime'
 }
 
 /** 시작 시각 기준 프로필로 시각별 계수를 만든다. 프로필이 없으면 null */
@@ -209,3 +227,83 @@ export function formatNum(n: number): string {
 export function formatPct(r: number): string {
   return `${r >= 0 ? '+' : ''}${Math.round(r * 100)}%`
 }
+
+export type VenueId = 'all' | 'kspo' | 'arena' | 'hall' | 'woori' | 'soma'
+
+export type VenueGuide = {
+  id: VenueId
+  label: string
+  mapName: string | null
+  gates: string[] | null
+  subway: string
+}
+
+export const VENUES_GUIDE: VenueGuide[] = [
+  {
+    id: 'all',
+    label: '전체 공원',
+    mapName: null,
+    gates: null,
+    subway: '올림픽공원역(5·9호선) · 몽촌토성역(8호선) · 한성백제역(9호선)',
+  },
+  {
+    id: 'kspo',
+    label: 'KSPO DOME',
+    mapName: 'KSPO DOME',
+    gates: ['동2', '북2', '남2'],
+    subway: '올림픽공원역(5·9호선) 3번 출구 도보 약 10분',
+  },
+  {
+    id: 'arena',
+    label: '라이브 아레나',
+    mapName: '티켓링크 라이브 아레나',
+    gates: ['동2', '남2', '북2'],
+    subway: '올림픽공원역(5·9호선) 3번 출구 도보 약 10분',
+  },
+  {
+    id: 'hall',
+    label: '올림픽홀',
+    mapName: '올림픽홀',
+    gates: ['동2', '남2'],
+    subway: '올림픽공원역(5·9호선) 3번 출구 도보 약 10분',
+  },
+  {
+    id: 'woori',
+    label: '우리금융아트홀',
+    mapName: '우리금융아트홀',
+    gates: ['남2', '동2', '남3'],
+    subway: '올림픽공원역(5·9호선) 도보 약 12분 · 한성백제역(9호선) 도보 약 13분',
+  },
+  {
+    id: 'soma',
+    label: '소마미술관·몽촌토성',
+    mapName: '소마미술관',
+    gates: ['남4', '서2', '서1', '남3'],
+    subway: '몽촌토성역(8호선) 1번 출구 · 한성백제역(9호선) 2번 출구',
+  },
+]
+
+export function venueFromPlace(place: string): VenueId | null {
+  if (/KSPO|체조/i.test(place)) return 'kspo'
+  if (/핸드볼|라이브 아레나/.test(place)) return 'arena'
+  if (/올림픽홀/.test(place)) return 'hall'
+  if (/우리금융/.test(place)) return 'woori'
+  if (/소마|몽촌|평화의/.test(place)) return 'soma'
+  return null
+}
+
+export function recommendGateForVenue(loads: GateLoad[], venueId: VenueId): GateLoad {
+  const guide = VENUES_GUIDE.find((v) => v.id === venueId)
+  if (!guide?.gates) return recommendGate(loads)
+  const near = loads.filter((g) => guide.gates!.includes(g.gate))
+  if (near.length === 0) return recommendGate(loads)
+  const main = near.filter((g) => g.share >= 0.03)
+  return (main.length ? main : near).reduce((a, b) => (b.relative < a.relative ? b : a))
+}
+
+export const PARKING_FEES = {
+  small: '소형 최초 10분 무료 · 이후 10분당 600원 (일 최대 20,000원)',
+  large: '대형 10분당 1,200원 (일 최대 24,000원)',
+  discount: '경차·저공해·친환경·장애인·국가유공자·다자녀 50% 감면 (중복 불가)',
+  note: '공연·콘서트 티켓 소지자에 의한 주차 요금 할인은 없습니다',
+} as const

@@ -34,11 +34,11 @@ const STATIONS: { name: string; x: number; y: number; lines: { n: string; c: str
   { name: '몽촌토성역', x: 30, y: 700, lines: [{ n: '8', c: '#E6186C' }], anchor: 'start', lx: 26, ly: 8 },
 ]
 
-function Venue({ v }: { v: (typeof VENUES)[number] }) {
+function Venue({ v, active }: { v: (typeof VENUES)[number]; active: boolean }) {
   const common = {
-    fill: v.main ? '#ffffff' : '#f8f6f0',
-    stroke: v.main ? 'var(--color-sign)' : '#cbc5b6',
-    strokeWidth: v.main ? 3 : 2,
+    fill: active ? '#edf4f0' : v.main ? '#ffffff' : '#f8f6f0',
+    stroke: active ? 'var(--color-park)' : v.main ? 'var(--color-sign)' : '#cbc5b6',
+    strokeWidth: active ? 3.5 : v.main ? 3 : 2,
   }
   return (
     <g>
@@ -57,13 +57,13 @@ function Venue({ v }: { v: (typeof VENUES)[number] }) {
         </>
       )}
       <text
-        className={v.main ? undefined : 'map-minor'}
+        className={v.main || active ? undefined : 'map-minor'}
         x={v.x}
         y={v.y + (v.ly ?? v.ry + 26)}
         textAnchor="middle"
-        fontSize={v.main ? 26 : 19}
-        fontWeight={v.main ? 600 : 500}
-        fill={v.main ? 'var(--color-sign)' : 'var(--color-ink-2)'}
+        fontSize={active || v.main ? 24 : 19}
+        fontWeight={active || v.main ? 700 : 500}
+        fill={active ? 'var(--color-park)' : v.main ? 'var(--color-sign)' : 'var(--color-ink-2)'}
       >
         {v.name}
       </text>
@@ -71,7 +71,17 @@ function Venue({ v }: { v: (typeof VENUES)[number] }) {
   )
 }
 
-export function ParkMap({ loads, best }: { loads: GateLoad[]; best: GateLoad }) {
+export function ParkMap({
+  loads,
+  best,
+  highlightVenue = null,
+  nearGates = null,
+}: {
+  loads: GateLoad[]
+  best: GateLoad
+  highlightVenue?: string | null
+  nearGates?: string[] | null
+}) {
   const share = Object.fromEntries(loads.map((g) => [g.gate, g.share]))
   const maxShare = Math.max(...loads.map((g) => g.share))
   return (
@@ -151,7 +161,7 @@ export function ParkMap({ loads, best }: { loads: GateLoad[]; best: GateLoad }) 
         </g>
 
         {VENUES.map((v) => (
-          <Venue key={v.name} v={v} />
+          <Venue key={v.name} v={v} active={highlightVenue === v.name} />
         ))}
 
         {/* 지하철역 */}
@@ -175,7 +185,17 @@ export function ParkMap({ loads, best }: { loads: GateLoad[]; best: GateLoad }) 
         {Object.entries(GATES).map(([g, p]) => {
           const r = 22 + ((share[g] ?? 0) / maxShare) * 46
           const isBest = g === best.gate
-          return <circle key={g} cx={p.x} cy={p.y} r={r} fill={isBest ? 'var(--color-sign)' : 'var(--color-lv2)'} opacity={isBest ? 0.3 : 0.22} />
+          const dimmed = nearGates && !nearGates.includes(g)
+          return (
+            <circle
+              key={g}
+              cx={p.x}
+              cy={p.y}
+              r={r}
+              fill={isBest ? 'var(--color-sign)' : 'var(--color-lv2)'}
+              opacity={isBest ? 0.3 : dimmed ? 0.08 : 0.22}
+            />
+          )
         })}
       </svg>
 

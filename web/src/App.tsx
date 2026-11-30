@@ -4,8 +4,32 @@ import { Forecast } from './components/Forecast'
 import { Gates } from './components/Gates'
 import { ShowImpact } from './components/ShowImpact'
 import { ShowSchedule } from './components/ShowSchedule'
-import { dayShowPlan, dayWeather, eventsOn, holidayOn, loadLive, popsOn, rainHoursOn, typicalShowPlan, type Live } from './lib/live'
-import { RANGE_DAYS, addDays, forecast, gateLoads, holidayEffectOf, loadSite, nowKST, peakWindow, recommendGate, type SiteData } from './lib/model'
+import {
+  applyLiveCalibration,
+  computeLiveCalibration,
+  dayShowPlan,
+  dayWeather,
+  eventsOn,
+  holidayOn,
+  loadLive,
+  popsOn,
+  rainHoursOn,
+  typicalShowPlan,
+  type Live,
+} from './lib/live'
+import {
+  RANGE_DAYS,
+  addDays,
+  forecast,
+  gateLoads,
+  holidayEffectOf,
+  loadSite,
+  nowKST,
+  peakWindow,
+  recommendGateForVenue,
+  type SiteData,
+  type VenueId,
+} from './lib/model'
 
 const NAV = [
   { href: '#answer', label: '예보' },
@@ -23,6 +47,8 @@ export default function App() {
   const [withShow, setWithShow] = useState<boolean | null>(null)
   const [hour, setHour] = useState<number | null>(null)
   const [live, setLive] = useState<Live | null>(null)
+  const [useLiveCal, setUseLiveCal] = useState(true)
+  const [venueId, setVenueId] = useState<VenueId>('all')
 
   useEffect(() => {
     loadSite().then(setSite, (e: Error) => setError(e.message))
@@ -53,14 +79,23 @@ export default function App() {
   const holiday = useMemo(() => holidayOn(live, date), [live, date])
   const holidayFx = site ? holidayEffectOf(site, holiday) : null
   const hf = holidayFx?.factor ?? 1
-  const values = useMemo(
+  const baseValues = useMemo(
     () => (site ? forecast(site, date, showPlan, rainHours, hf) : []),
     [site, date, showPlan, rainHours, hf],
+  )
+  const liveCal = useMemo(
+    () => (site && dayOffset === 0 ? computeLiveCalibration(site, live, now, baseValues) : null),
+    [site, dayOffset, live, now, baseValues],
+  )
+  const values = useMemo(
+    () => (dayOffset === 0 && useLiveCal && liveCal ? applyLiveCalibration(baseValues, liveCal) : baseValues),
+    [dayOffset, useLiveCal, liveCal, baseValues],
   )
 
   // 선택 시간이 없으면 가장 붐비는 시각을 보여 준다
   const activeHour = hour ?? (values.length ? peakWindow(values)[0] : 12)
   const loads = useMemo(() => (site ? gateLoads(site, activeHour) : []), [site, activeHour])
+  const bestGate = useMemo(() => (loads.length ? recommendGateForVenue(loads, venueId) : null), [loads, venueId])
 
   return (
     <div className="min-h-screen">
@@ -90,7 +125,7 @@ export default function App() {
       <main className="mx-auto max-w-[1080px] px-4 pb-24 sm:px-8">
         {error && <p className="pt-16 text-ink-2">{error}</p>}
         {!site && !error && <p className="pt-16 text-ink-3">예보를 불러오는 중이에요</p>}
-        {site && loads.length > 0 && (
+        {site && loads.length > 0 && bestGate && (
           <>
             <Forecast
               site={site}
@@ -114,9 +149,13 @@ export default function App() {
               values={values}
               hour={activeHour}
               onHour={setHour}
+              now={now}
               nowHour={now.getHours()}
-              gate={recommendGate(loads)}
+              gate={bestGate}
               live={live}
+              liveCal={liveCal}
+              useLiveCal={useLiveCal}
+              onLiveCal={setUseLiveCal}
             />
             {live?.events && (
               <ShowSchedule
@@ -130,7 +169,15 @@ export default function App() {
                 }}
               />
             )}
-            <Gates loads={loads} hour={activeHour} best={recommendGate(loads)} rows={site.source.rows} />
+            <Gates
+              loads={loads}
+              hour={activeHour}
+              best={bestGate}
+              rows={site.source.rows}
+              venueId={venueId}
+              onVenue={setVenueId}
+              events={dayEvents}
+            />
             <ShowImpact site={site} />
             <DataMethod site={site} />
           </>
@@ -139,7 +186,7 @@ export default function App() {
 
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-[1080px] flex-col gap-2 px-4 py-8 text-[13px] text-ink-3 sm:px-8">
-          <p>출처: 한국체육산업개발(주) 공공데이터 (공공데이터포털·문화공공데이터광장), 기상청 단기예보, 서울시 실시간 도시데이터. 예보는 과거 기록에 기반한 추정이에요</p>
+          <p>출처: 한국체육산업개발(주) 공공데이터(공공데이터포털·문화공공데이터광장), 기상청 단기·중기예보·ASOS, 한국천문연구원 특일 정보, 서울시 실시간 도시데이터. 예보는 과거 기록에 기반한 추정이에요</p>
           <p>2026 공공데이터 활용 경진대회 출품작</p>
         </div>
       </footer>

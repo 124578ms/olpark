@@ -13,7 +13,16 @@ import {
   type ShowPlan,
   type SiteData,
 } from '../lib/model'
-import { weatherAt, weatherText, type DayWeather, type Live, type ParkEvent } from '../lib/live'
+import {
+  clockText,
+  peopleForecastAt,
+  weatherAt,
+  weatherText,
+  type DayWeather,
+  type Live,
+  type LiveCalibration,
+  type ParkEvent,
+} from '../lib/live'
 import type { Scale } from '../lib/model'
 import { ForecastChart } from './ForecastChart'
 import { LiveStrip } from './LiveStrip'
@@ -29,9 +38,13 @@ type Props = {
   values: number[]
   hour: number
   onHour: (h: number) => void
+  now: Date
   nowHour: number | null
   gate: GateLoad
   live: Live | null
+  liveCal: LiveCalibration | null
+  useLiveCal: boolean
+  onLiveCal: (v: boolean) => void
   events: ParkEvent[]
   showPlan: (ShowPlan & { event: ParkEvent | null }) | null
   rainHours: number[]
@@ -74,11 +87,12 @@ function rainRange(hours: number[]) {
 
 export function Forecast(p: Props) {
   const [ps, pe] = peakWindow(p.values)
-  const quiet = quietestHour(p.values, p.nowHour !== null ? p.nowHour + 1 : 9)
+  const quiet = quietestHour(p.values, p.dayOffset === 0 && p.nowHour !== null ? p.nowHour + 1 : 9)
   const subject = p.dayOffset < DAYS.length ? DAYS[p.dayOffset] : `${p.date.getMonth() + 1}월 ${p.date.getDate()}일`
   const sel = p.values[p.hour]
   const selLv = levelOf(p.site, sel)
   const w = weatherAt(p.live, p.date, p.hour)
+  const pf = p.dayOffset === 0 ? peopleForecastAt(p.live, p.date, p.hour) : null
   const rainFx = p.rainHours.length > 0 ? p.site.rainEffect?.[[0, 6].includes(p.date.getDay()) ? 'weekend' : 'weekday'] : undefined
 
   return (
@@ -109,7 +123,7 @@ export function Forecast(p: Props) {
           {hourLabel(p.hour)} 추천 출입문 <GateChip gate={p.gate.gate} size="sm" />
         </span>
       </div>
-      {p.dayOffset === 0 && p.live && <LiveStrip live={p.live} />}
+      {p.dayOffset === 0 && p.live && <LiveStrip live={p.live} now={p.now} />}
 
       <Card className="mt-6 p-4 sm:p-6">
         <DayStrip days={p.days} selected={p.dayOffset} onDay={p.onDay} />
@@ -121,19 +135,16 @@ export function Forecast(p: Props) {
                 ? '이 날은 아직 날씨 예보가 없어요'
                 : ''}
           </p>
-          <label className="inline-flex cursor-pointer items-center gap-2.5 text-[14px] text-ink-2">
-            <span>{p.events.length > 0 ? '공연 영향 반영' : '저녁 공연이 있는 날로 보기'}</span>
-            <span className="relative inline-flex">
-              <input
-                type="checkbox"
-                className="peer sr-only"
-                checked={p.withShow}
-                onChange={(e) => p.onShow(e.target.checked)}
-              />
-              <span className="h-6 w-10 rounded-full bg-line-strong transition-colors peer-checked:bg-park" />
-              <span className="absolute left-1 top-1 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-200 ease-[var(--ease-out-soft)] peer-checked:translate-x-4" />
-            </span>
-          </label>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            {p.liveCal && (
+              <Toggle label="실시간 주차 반영" checked={p.useLiveCal} onChange={p.onLiveCal} />
+            )}
+            <Toggle
+              label={p.events.length > 0 ? '공연 영향 반영' : '저녁 공연이 있는 날로 보기'}
+              checked={p.withShow}
+              onChange={p.onShow}
+            />
+          </div>
         </div>
 
         <div className="mt-5">
@@ -171,6 +182,16 @@ export function Forecast(p: Props) {
                 {w.pop !== null && w.pop > 0 && ` · 강수확률 ${w.pop}%`}
               </p>
             )}
+            {pf && (
+              <p className="mt-1 text-[13px] text-ink-2">
+                서울시 인구 예측 · <span className="font-medium text-park">{pf.level}</span> ({formatNum(pf.min)}–{formatNum(pf.max)}명)
+              </p>
+            )}
+            {selLv === 3 && (
+              <p className="mt-1.5 text-[13px] font-medium text-lv3">
+                혼잡이 큰 시간이에요. 지하철 5·9호선 올림픽공원역 이용을 권해요
+              </p>
+            )}
           </div>
           <ul className="flex flex-wrap gap-x-4 gap-y-2 text-[13px] text-ink-2" aria-label="범례">
             {LEVEL_LABEL.map((l, i) => (
@@ -201,9 +222,28 @@ export function Forecast(p: Props) {
             날보다 주차가 {Math.round((1 - rainFx.factor) * 100)}% 적어서 그만큼 낮췄어요
           </p>
         )}
-        {p.showPlan && <p className="mt-3 text-[13px] text-ink-3">{showNote(p.showPlan)}</p>}
+        {p.showPlan && (
+          <p className="mt-3 text-[13px] text-ink-3">
+            {showNote(p.showPlan)}
+            {p.events.length > 1 ? ` 같은 날 다른 공연 ${p.events.length - 1}건도 함께 열려 더 붐빌 수 있어요` : ''}
+          </p>
+        )}
+        {p.liveCal && p.useLiveCal && <p className="mt-3 text-[13px] text-ink-3">{liveCalNote(p.liveCal)}</p>}
       </Card>
     </section>
+  )
+}
+
+function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="inline-flex cursor-pointer items-center gap-2.5 text-[14px] text-ink-2">
+      <span>{label}</span>
+      <span className="relative inline-flex">
+        <input type="checkbox" className="peer sr-only" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+        <span className="h-6 w-10 rounded-full bg-line-strong transition-colors peer-checked:bg-park" />
+        <span className="absolute left-1 top-1 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-200 ease-[var(--ease-out-soft)] peer-checked:translate-x-4" />
+      </span>
+    </label>
   )
 }
 
@@ -238,6 +278,7 @@ function DayStrip({
         const red = d.holiday || d.date.getDay() === 0
         const wx = d.weather
         const wet = wx && (wx.rain || (wx.pop ?? 0) >= 60)
+        const monthChange = (i > 0 && d.date.getMonth() !== days[i - 1].date.getMonth()) || d.date.getDate() === 1
         return (
           <button
             key={i}
@@ -250,7 +291,9 @@ function DayStrip({
             }`}
           >
             <span className="text-[12px]">{i < DAYS.length ? DAYS[i] : WEEKDAY[d.date.getDay()]}</span>
-            <span className={`num text-[18px] font-semibold leading-tight ${red && !on ? 'text-lv3' : ''}`}>{d.date.getDate()}</span>
+            <span className={`num font-semibold leading-tight ${monthChange ? 'text-[15px]' : 'text-[18px]'} ${red && !on ? 'text-lv3' : ''}`}>
+              {monthChange ? `${d.date.getMonth() + 1}/${d.date.getDate()}` : d.date.getDate()}
+            </span>
             <span className="mt-1 flex h-4 items-center gap-1 text-[11px] leading-none">
               {wet ? (
                 <span className={`inline-flex items-center gap-0.5 font-medium ${on ? 'text-[#9cc5ea]' : 'text-rain'}`}>
@@ -274,6 +317,9 @@ function pct(r: number) {
 /** 공연 반영 근거 문장 */
 function showNote(plan: ShowPlan & { event: ParkEvent | null }) {
   const who = SCALE_TEXT[plan.scale]
+  if (plan.source === 'daytime' && plan.event) {
+    return `${plan.event.place.replace('올림픽공원 ', '')} 낮 공연이 ${hourLabel(plan.range[0])}에 시작해요. 2025년 낮·소규모 공연은 오후·저녁 기준표와 큰 차이가 없어 기준표를 그대로 썼어요`
+  }
   if (plan.source === 'fixed') {
     const up = plan.factors[plan.range[0]] - 1
     return `2025년 ${who} 공연은 공연 시간대 주차가 같은 요일·시각보다 ${formatPct(up)} 많았어요(중앙값). 시작 시각을 읽지 못해 그 비율을 16–20시에 반영했어요`
@@ -292,4 +338,13 @@ function showNote(plan: ShowPlan & { event: ParkEvent | null }) {
   if (fMax < 1.05) return `${intro} ${base} 주차가 평소와 거의 같아서 예보도 거의 바뀌지 않아요`
   const dip = fMin < 0.95 ? ` 공연 중에는 평소보다 ${pct(1 - fMin)} 적다가` : ''
   return `${intro} ${base}${dip} ${when} 평소보다 ${pct(fMax - 1)} 많았어요(중앙값). 시작 시각 기준 시간대별 비율을 반영했어요`
+}
+
+function liveCalNote(cal: LiveCalibration) {
+  const diff = cal.ratio - 1
+  const absPct = Math.round(Math.abs(diff) * 100)
+  const dir = diff >= 0 ? '많아' : '적어'
+  const head = `${clockText(cal.updatedAt)} 동2·남2·북2문 실시간 주차(${formatNum(cal.actual)}대)가 기준 예상(${formatNum(cal.expected)}대)보다`
+  if (absPct <= 2) return `${head} 거의 같아(차이 ${formatPct(diff)}) 현재 흐름대로 향후 3시간 예보에 반영했어요`
+  return `${head} ${absPct}% ${dir} 향후 3시간 예보에 서서히 반영했어요`
 }

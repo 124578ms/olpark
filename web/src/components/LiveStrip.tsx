@@ -1,8 +1,8 @@
 import { formatNum } from '../lib/model'
-import { clockText, type Live } from '../lib/live'
+import { clockText, isLiveStale, type Live } from '../lib/live'
 
 /** 지금 상황: 실시간 주차 · 공원 안 인구 · 갱신 시각 */
-export function LiveStrip({ live }: { live: Live }) {
+export function LiveStrip({ live, now }: { live: Live; now: Date }) {
   const items: { label: string; value: string; note?: string }[] = []
   if (live.parking) {
     items.push({
@@ -18,6 +18,8 @@ export function LiveStrip({ live }: { live: Live }) {
     })
   }
   if (items.length === 0) return null
+  const stale = isLiveStale(live, now)
+  const md = `${Number(live.updatedAt.slice(5, 7))}.${Number(live.updatedAt.slice(8, 10))} `
 
   return (
     <div className="mt-6 flex flex-wrap items-stretch gap-x-6 gap-y-4 rounded-xl border border-line bg-surface px-4 py-3 sm:px-5">
@@ -31,6 +33,7 @@ export function LiveStrip({ live }: { live: Live }) {
         </div>
       ))}
       <p className="flex w-full items-end text-[12px] text-ink-3 sm:ml-auto sm:w-auto">
+        {stale ? md : ''}
         {clockText(live.updatedAt)} 기준
       </p>
     </div>

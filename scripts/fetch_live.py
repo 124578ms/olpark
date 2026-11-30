@@ -64,8 +64,13 @@ def kma(key, now):
     past = [h for h in base_hours if h <= t.hour]
     latest = t.replace(hour=past[-1]) if past else (t - timedelta(days=1)).replace(hour=23)
     # 최근 발표분은 발표 뒤 시간만 담고 있어, 오늘 이미 지난 시간은 어제 23시 발표분으로 채운다
+    # 최근 발표가 지연·결측일 때를 대비해 직전 발표(latest - 3h)도 앞선 후보로 둔다
     early = (now - timedelta(days=1)).replace(hour=23)
-    bases = [early, latest] if latest.strftime("%Y%m%d%H") != early.strftime("%Y%m%d%H") else [latest]
+    prev = latest - timedelta(hours=3)
+    bases = []
+    for b in (early, prev, latest):
+        if b.strftime("%Y%m%d%H") not in {x.strftime("%Y%m%d%H") for x in bases}:
+            bases.append(b)
 
     hours = {}
     for base in bases:  # 뒤의(최근) 발표가 앞의 값을 덮어씀
@@ -187,8 +192,8 @@ def mid(key, now):
         latest = t.replace(hour=6)
     else:
         latest = (t - timedelta(days=1)).replace(hour=18)
-    # 18시 발표는 5일 뒤부터라, 같은 날 06시 발표(4일 뒤부터)를 먼저 받고 최근 발표로 덮어씀
-    bases = [latest.replace(hour=6), latest] if latest.hour == 18 else [latest]
+    # 최근 발표(예: 06시)가 아직 올라오지 않아 NO_DATA가 오는 경우를 대비해 최대 4개 발표분(-36h~현재)을 오래된 순으로 시도
+    bases = [latest - timedelta(hours=12 * k) for k in range(3, -1, -1)]
     num = lambda v: None if v in (None, "") else int(float(v))
     days, used_tm = {}, None
     for base in bases:
@@ -220,7 +225,11 @@ def mid(key, now):
             }
     if not days:
         return None
-    return {"tmFc": used_tm, "days": dict(sorted(days.items()))}
+    today_iso = now.strftime("%Y-%m-%d")
+    days = {d: v for d, v in sorted(days.items()) if d >= today_iso}
+    if not days:
+        return None
+    return {"tmFc": used_tm, "days": days}
 
 
 def holidays(key, now):

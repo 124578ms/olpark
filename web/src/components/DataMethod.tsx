@@ -107,7 +107,36 @@ export function DataMethod({ site }: { site: SiteData }) {
             <li>
               <span className="text-ink">4.</span> 혼잡 등급은 낮 시간 주차 대수의 상위 50·25·10% 기준으로 나눕니다
             </li>
+            <li>
+              <span className="text-ink">5.</span> 당일에는 동2·남2·북2문 실시간 주차 대수와 기준 예상의 차이를 향후 3시간 예보에 감쇠 반영합니다
+            </li>
           </ol>
+          {site.validation && (
+            <div className="mt-5 rounded-xl bg-sunk p-4 text-[13px] leading-relaxed text-ink-2">
+              <p className="font-medium text-ink">
+                2025년 실제 기록 검증 ({site.validation.days}일 · {formatNum(site.validation.hours)}시간)
+              </p>
+              <div className="mt-2 grid grid-cols-3 gap-3">
+                <div>
+                  <p className="text-[11px] text-ink-3">혼잡 등급 ±1단계</p>
+                  <p className="num text-[17px] font-semibold text-park">{Math.round(site.validation.full.withinOneLevel * 100)}%</p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-ink-3">4단계 정확 일치</p>
+                  <p className="num text-[17px] font-semibold text-ink">{Math.round(site.validation.full.exactLevel * 100)}%</p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-ink-3">중앙 오차율</p>
+                  <p className="num text-[17px] font-semibold text-ink">{(site.validation.full.medApe * 100).toFixed(1)}%</p>
+                </div>
+              </div>
+              <p className="mt-2 text-[12px] text-ink-3">
+                공연·비·공휴일 보정으로 평균 오차(MAE)가 {site.validation.baseline.mae}대→{site.validation.full.mae}대
+                (공휴일 {site.validation.holiday.baselineMae}대→{site.validation.holiday.fullMae}대, 공연 저녁{' '}
+                {site.validation.showEvening.baselineMae}대→{site.validation.showEvening.fullMae}대)로 줄었어요
+              </p>
+            </div>
+          )}
           <dl className="mt-6 grid grid-cols-3 gap-4 border-t border-line pt-4">
             <div>
               <dt className="text-[12px] text-ink-3">입차 기록</dt>

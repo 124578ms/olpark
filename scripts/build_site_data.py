@@ -247,6 +247,120 @@ def main():
         if r["공연명"] and not d["show"]:
             d["show"] = r["공연명"].strip()
 
+    # 2025년 백테스트 검증 (07–22시, 247일): 기준표+월보정 vs 전체 보정(공휴일·비·공연 시작시각)
+    def lv_of(val):
+        if val >= thresholds[2]:
+            return 3
+        if val >= thresholds[1]:
+            return 2
+        if val >= thresholds[0]:
+            return 1
+        return 0
+
+    rain_map = {}
+    if os.path.exists(asos_path):
+        for w in csv.DictReader(open(asos_path, encoding="utf-8")):
+            rain_map[w["datetime"][:13]] = float(w["강수량"] or 0)
+    hol_map = {}
+    if os.path.exists(hol_path):
+        hol_map = {datetime.strptime(k, "%Y%m%d").date(): v for k, v in json.load(open(hol_path, encoding="utf-8")).items()}
+    ev_starts = defaultdict(list)
+    if os.path.exists(ev_path):
+        sys.path.insert(0, os.path.dirname(__file__))
+        from show_times import parse_starts
+
+        def _vscale(place):
+            if "KSPO" in place or "체조" in place:
+                return "large"
+            if any(k in place for k in ("핸드볼", "라이브 아레나", "올림픽홀")):
+                return "mid"
+            return "small"
+
+        _ord = {"small": 0, "mid": 1, "large": 2}
+        for e in json.load(open(ev_path, encoding="utf-8")):
+            for d_str, ts in parse_starts(e["time"], e["begin"], e["end"]).items():
+                for t in ts:
+                    if int(t[:2]) >= 15:
+                        ev_starts[datetime.strptime(d_str, "%Y-%m-%d").date()].append((_vscale(e["place"]), int(t[:2])))
+
+    b_err, f_err, b_pct, f_pct = [], [], [], []
+    b_ex = f_ex = b_w1 = f_w1 = val_n = 0
+    sb_err, sf_err, hb_err, hf_err = [], [], [], []
+    for r in used:
+        dt = r["dt"]
+        h = dt.hour
+        if not (7 <= h <= 22):
+            continue
+        actual = r["재차대수"]
+        pred_b = baseline[dt.weekday()][h] * month_factor.get(dt.month, 1.0)
+        pred_f = pred_b
+        hname = hol_map.get(dt.date())
+        if hname and holiday_effect:
+            hk = "major" if hname in ("설날", "추석") else "other"
+            pred_f *= holiday_effect.get(hk, {}).get("factor", 1.0)
+        if rain_map.get(dt.strftime("%Y-%m-%d %H"), 0) > 0 and rain_effect:
+            wk = "weekend" if dt.weekday() >= 5 else "weekday"
+            pred_f *= rain_effect.get(wk, {}).get("factor", 1.0)
+        lst = ev_starts.get(dt.date())
+        if lst and show_profile:
+            sc = max(lst, key=lambda x: _ord[x[0]])[0]
+            s0 = min(hr for k, hr in lst if k == sc)
+            wk = "weekend" if dt.weekday() >= 5 else "weekday"
+            prof = show_profile.get(sc, {}).get(wk) or (show_profile.get(sc, {}).get("weekday") if sc != "small" else None)
+            if prof:
+                pred_f *= prof["factor"].get(str(h - s0), 1.0)
+        eb, ef = abs(actual - pred_b), abs(actual - pred_f)
+        b_err.append(eb)
+        f_err.append(ef)
+        if actual > 100:
+            b_pct.append(eb / actual)
+            f_pct.append(ef / actual)
+        la, lb, lf = lv_of(actual), lv_of(pred_b), lv_of(pred_f)
+        if la == lb:
+            b_ex += 1
+        if abs(la - lb) <= 1:
+            b_w1 += 1
+        if la == lf:
+            f_ex += 1
+        if abs(la - lf) <= 1:
+            f_w1 += 1
+        val_n += 1
+        if lst and h >= 15:
+            sb_err.append(eb)
+            sf_err.append(ef)
+        if hname:
+            hb_err.append(eb)
+            hf_err.append(ef)
+
+    validation = {
+        "days": len(good_days),
+        "hours": val_n,
+        "baseline": {
+            "mae": round(statistics.mean(b_err)),
+            "medAe": round(statistics.median(b_err)),
+            "medApe": round(statistics.median(b_pct), 3),
+            "exactLevel": round(b_ex / val_n, 3),
+            "withinOneLevel": round(b_w1 / val_n, 3),
+        },
+        "full": {
+            "mae": round(statistics.mean(f_err)),
+            "medAe": round(statistics.median(f_err)),
+            "medApe": round(statistics.median(f_pct), 3),
+            "exactLevel": round(f_ex / val_n, 3),
+            "withinOneLevel": round(f_w1 / val_n, 3),
+        },
+        "showEvening": {
+            "hours": len(sb_err),
+            "baselineMae": round(statistics.mean(sb_err)) if sb_err else 0,
+            "fullMae": round(statistics.mean(sf_err)) if sf_err else 0,
+        },
+        "holiday": {
+            "hours": len(hb_err),
+            "baselineMae": round(statistics.mean(hb_err)) if hb_err else 0,
+            "fullMae": round(statistics.mean(hf_err)) if hf_err else 0,
+        },
+    }
+
     site = {
         "generatedAt": datetime.now().isoformat(timespec="minutes"),
         "source": {
@@ -266,6 +380,7 @@ def main():
         "rainEffect": rain_effect,
         "holidayEffect": holiday_effect,
         "showProfile": show_profile,
+        "validation": validation,
         "showEffect": {
             "hours": len(all_ratios),
             "byScale": scale_uplift,  # small < 3,000명 ≤ mid < 10,000명 ≤ large
