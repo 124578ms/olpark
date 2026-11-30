@@ -23,7 +23,7 @@ export function StartScreen({ textScale, onTextScale, onEnterMenu }: StartScreen
         <div
           role="group"
           aria-label="언어 선택"
-          className="inline-flex flex-wrap items-center gap-0.5 rounded-full border border-[#e5e8eb] bg-[#f2f4f6] p-1"
+          className="inline-flex flex-wrap items-center gap-0.5 rounded-full border border-[#e5e8eb] bg-white/88 p-1 shadow-[0_2px_10px_rgba(25,31,40,0.06)] backdrop-blur-md"
         >
           {LANG_OPTIONS.map((opt) => {
             const active = lang === opt.id
@@ -48,7 +48,7 @@ export function StartScreen({ textScale, onTextScale, onEnterMenu }: StartScreen
         <div
           role="group"
           aria-label="글자 크기 선택"
-          className="inline-flex flex-wrap items-center gap-0.5 rounded-full border border-[#e5e8eb] bg-[#f2f4f6] p-1"
+          className="inline-flex flex-wrap items-center gap-0.5 rounded-full border border-[#e5e8eb] bg-white/88 p-1 shadow-[0_2px_10px_rgba(25,31,40,0.06)] backdrop-blur-md"
         >
           <span className="px-2 text-[11px] font-semibold text-[#4e5968]">글자 크기</span>
           {([0, 1, 2, 3] as TextScale[]).map((step) => {

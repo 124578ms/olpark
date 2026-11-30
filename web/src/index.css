@@ -142,16 +142,31 @@ html[data-text-scale="3"] body {
   animation: route-flow 1.2s linear infinite;
 }
 
-@keyframes cosmos-sway {
+@keyframes cosmos-breathe {
   0%, 100% {
-    transform: rotate(calc(var(--sway-deg, 2deg) * -1));
+    transform: scale(1) rotate(-0.45deg) translate3d(0, 0, 0);
   }
   50% {
-    transform: rotate(var(--sway-deg, 2deg));
+    transform: scale(1.016) rotate(0.45deg) translate3d(0, -4px, 0);
   }
 }
 
-.cosmos-sway {
-  transform-box: view-box;
-  animation: cosmos-sway var(--sway-dur, 5.6s) ease-in-out var(--sway-delay, 0s) infinite;
+.cosmos-breathe {
+  transform-origin: center center;
+  animation: cosmos-breathe 9.5s ease-in-out 2.5s infinite;
+}
+
+@keyframes petal-drift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translate3d(10px, -14px, 0) rotate(12deg);
+    opacity: 0.72;
+  }
+}
+
+.petal-drift {
+  animation: petal-drift var(--drift-dur, 7s) ease-in-out var(--drift-delay, 2.3s) infinite;
 }
