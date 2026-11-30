@@ -160,6 +160,7 @@ export default function App() {
             {live?.events && (
               <ShowSchedule
                 events={live.events}
+                holidays={live.holidays ?? null}
                 now={now}
                 onPick={(n) => {
                   setDayOffset(n)

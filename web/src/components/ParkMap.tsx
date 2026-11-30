@@ -1,3 +1,4 @@
+import { formatDistance, projectUserLocation, type UserLocation } from '../lib/geo'
 import type { GateLoad } from '../lib/model'
 
 // 올림픽공원 약도. 한국체육산업개발 공원 주차 안내도의 배치를 따라 직접 그렸어요(정북 방향 아님, 축척 없음).
@@ -76,14 +77,17 @@ export function ParkMap({
   best,
   highlightVenue = null,
   nearGates = null,
+  userLoc = null,
 }: {
   loads: GateLoad[]
   best: GateLoad
   highlightVenue?: string | null
   nearGates?: string[] | null
+  userLoc?: UserLocation | null
 }) {
   const share = Object.fromEntries(loads.map((g) => [g.gate, g.share]))
   const maxShare = Math.max(...loads.map((g) => g.share))
+  const proj = userLoc ? projectUserLocation(userLoc.lat, userLoc.lng) : null
   return (
     <div className="relative">
       <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label="올림픽공원 약도와 차량 출입문 위치">
@@ -197,7 +201,39 @@ export function ParkMap({
             />
           )
         })}
+
+        {/* 실시간 내 위치 점 (공원 안) 또는 방향 화살표 (공원 밖) */}
+        {proj && proj.inside && (
+          <g transform={`translate(${proj.x} ${proj.y})`} pointerEvents="none">
+            <circle r={18} fill="#2563eb" className="loc-halo" />
+            <circle r={11} fill="#2563eb" stroke="#ffffff" strokeWidth="4" />
+          </g>
+        )}
+        {proj && !proj.inside && (
+          <g transform={`translate(${proj.edgeX} ${proj.edgeY})`} pointerEvents="none">
+            <circle r={20} fill="#2563eb" opacity="0.16" />
+            <g transform={`rotate(${proj.angleDeg})`}>
+              <circle r={14} fill="#2563eb" stroke="#ffffff" strokeWidth="3" />
+              <path d="M-4 -5 L6 0 L-4 5 L-1.5 0 Z" fill="#ffffff" />
+            </g>
+          </g>
+        )}
       </svg>
+
+      {/* 내 위치 말풍선 */}
+      {proj && (
+        <div
+          className="pointer-events-none absolute -translate-x-1/2 -translate-y-full"
+          style={{
+            left: `${Math.min(86, Math.max(14, ((proj.inside ? proj.x : proj.edgeX) / W) * 100))}%`,
+            top: `${Math.min(92, Math.max(12, (((proj.inside ? proj.y : proj.edgeY) - 22) / H) * 100))}%`,
+          }}
+        >
+          <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[#2563eb] px-2 py-0.5 text-[11px] font-semibold text-white shadow-sm">
+            {proj.inside ? '내 위치' : `내 위치 방향 · ${formatDistance(proj.centerDistM)}`}
+          </span>
+        </div>
+      )}
 
       {/* 출입문 표지: 글자가 작아지지 않게 HTML로 겹쳐 올린다 */}
       {Object.entries(GATES).map(([g, p]) => {
