@@ -31,10 +31,10 @@ function detectLang(): Lang {
 }
 
 const TITLES: Record<Lang, string> = {
-  ko: '올팍 언제 갈까',
-  en: 'Olpark Forecast — Olympic Park Crowd & Gate Guide',
-  ja: 'オルパク混雑予報 — オリンピック公園 駐車・入場ゲート案内',
-  zh: '奥林匹克公园拥挤预报 — 停车与入口指南',
+  ko: '올공올래',
+  en: 'Olgong-Ollae — Olympic Park Guide',
+  ja: 'オルゴンオルレ — オリンピック公園案内',
+  zh: '奥公来吧 — 奥林匹克公园指南',
 }
 
 type LangContextValue = {
@@ -526,8 +526,8 @@ export function datasetsText(lang: Lang) {
 
 export const T = {
   ko: {
-    brand: '올팍 언제 갈까',
-    brandShort: '올팍 언제 갈까',
+    brand: '올공올래',
+    brandShort: '올공올래',
     loading: '예보를 불러오는 중이에요',
     navForecast: '예보',
     navSchedule: '공연 일정',
@@ -680,8 +680,8 @@ export const T = {
       `원본에서 ${ms}은 한 달에 65,534건까지만 담겨 있어 주차 대수 계산에서 뺐고, 출입문 비율에만 썼어요. 매달 말일과 11월 8–30일 기록은 원본에 없어요`,
   },
   en: {
-    brand: 'Olpark Forecast',
-    brandShort: 'Olpark',
+    brand: 'Olgong-Ollae',
+    brandShort: 'Olgong-Ollae',
     loading: 'Loading forecast…',
     navForecast: 'Forecast',
     navSchedule: 'Shows',
@@ -834,8 +834,8 @@ export const T = {
       `Source exports for months ${ms} were capped at 65,534 rows, so they are excluded from occupancy totals and used only for gate shares. Month-end days and Nov 8–30 are missing in source.`,
   },
   ja: {
-    brand: 'オルパク混雑予報',
-    brandShort: 'オルパク',
+    brand: 'オルゴンオルレ',
+    brandShort: 'オルゴン',
     loading: '予報を読み込み中…',
     navForecast: '予報',
     navSchedule: '公演日程',
@@ -988,8 +988,8 @@ export const T = {
       `元データの${ms}は月65,534件上限で切り捨てられているため駐車台数計算から除外し、ゲート割合のみに使用しました。月末日と11月8〜30日は元データにありません。`,
   },
   zh: {
-    brand: '奥林匹克公园拥挤预报',
-    brandShort: '奥林匹克',
+    brand: '奥公来吧',
+    brandShort: '奥公来吧',
     loading: '正在加载预报…',
     navForecast: '预报',
     navSchedule: '演出',

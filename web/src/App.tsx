@@ -12,10 +12,12 @@ import { StartScreen } from './components/StartScreen'
 import { TextSizeControl } from './components/TextSizeControl'
 import { LanguageMenu } from './components/LanguageMenu'
 import { PageTransition } from './components/PageTransition'
+import { VoiceGuideButton } from './components/VoiceGuideButton'
 import { OlparkLogo } from './components/ui'
 import type { FacilityFilter } from './lib/facilities'
 import type { UserLocation } from './lib/geo'
-import { T, useLang } from './lib/i18n'
+import { T, gateName, useLang } from './lib/i18n'
+import { speakText, stopSpeech } from './lib/speech'
 import { SIM_COPY } from './lib/simulationCopy'
 import {
   applyLiveCalibration,
@@ -58,6 +60,7 @@ function viewFromUrl(): AppView {
 export type TextScale = 0 | 1 | 2 | 3
 const TEXT_SCALE_KEY = 'olpark-text-scale'
 const LEGACY_LARGE_KEY = 'olpark-large-text'
+const VOICE_GUIDE_KEY = 'olpark-voice-guide'
 
 function loadInitialTextScale(): TextScale {
   if (typeof window === 'undefined') return 0
@@ -71,6 +74,15 @@ function loadInitialTextScale(): TextScale {
   return 0
 }
 
+function loadInitialVoice(): boolean {
+  if (typeof window === 'undefined') return false
+  try {
+    return window.localStorage.getItem(VOICE_GUIDE_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
 export default function App() {
   const { lang } = useLang()
   const t = T[lang]
@@ -79,6 +91,8 @@ export default function App() {
   const [error, setError] = useState<string | null>(null)
   const [view, setView] = useState<AppView>(viewFromUrl)
   const [textScale, setTextScale] = useState<TextScale>(loadInitialTextScale)
+  const [voiceEnabled, setVoiceEnabled] = useState<boolean>(loadInitialVoice)
+  const [speaking, setSpeaking] = useState(false)
   const [dayOffset, setDayOffset] = useState(0)
   // null이면 자동: 그날 공연 일정이 있으면 켠다
   const [withShow, setWithShow] = useState<boolean | null>(null)
@@ -226,12 +240,105 @@ export default function App() {
     navigate(next)
   }
 
+  const speakNow = (text: string) => {
+    speakText(text, lang, {
+      onStart: () => setSpeaking(true),
+      onEnd: () => setSpeaking(false),
+    })
+  }
+
+  const buildScreenSpeech = () => {
+    const pkHour = values.length ? peakWindow(values)[0] : 12
+    const gate = bestGate ? gateName(lang, bestGate.gate) : ''
+    if (view === 'home') {
+      return {
+        ko: `${t.brand}입니다. 모두의 올림픽 공원, 안내는 한곳에서. 공원 안내보기 버튼을 눌러 혼잡 예보, 공연 일정, 화장실과 응급시설 길찾기를 이용할 수 있습니다.`,
+        en: `Welcome to ${t.brand}. Olympic Park for Everyone, every guide in one place. Press Explore Park Guide for crowd forecast, concert schedule, and accessible facility navigation.`,
+        ja: `${t.brand}です。みんなのオリンピック公園、案内をひとつの場所で。公園案内を見るボタンを押すと混雑予報や施設案内をご利用いただけます。`,
+        zh: `欢迎使用${t.brand}。奥林匹克公园一站式指引。点击查看公园指南即可使用拥挤预报、演出日历和无障碍设施导航。`,
+      }[lang]
+    }
+    if (view === 'menu') {
+      return {
+        ko: `${t.brand} 안내 선택 화면입니다. 혼잡 예보, 공연일정달력, 편의 및 응급시설 길찾기를 선택할 수 있으며, 응급 신고는 119로 바로 연결됩니다.`,
+        en: `${t.brand} main menu. Choose Crowd Forecast, Concert Calendar, or Facilities and First Aid directions. Emergency call 119 is available below.`,
+        ja: `${t.brand}案内メニューです。混雑予報、公演カレンダー、施設・応急案内を選べます。緊急時は119へ発信できます。`,
+        zh: `${t.brand}主菜单。可选择拥挤预报、演出日历或便利与急救设施导航，页面底部提供119紧急直拨。`,
+      }[lang]
+    }
+    if (view === 'forecast') {
+      return {
+        ko: `혼잡 예보 화면입니다. 가장 붐비는 시간은 ${pkHour}시이며, 추천 출입문은 ${gate}입니다.`,
+        en: `Crowd forecast. Peak hour is around ${pkHour} o'clock, and the recommended gate is ${gate}.`,
+        ja: `混雑予報画面です。最も混雑する時間は${pkHour}時で、おすすめゲートは${gate}です。`,
+        zh: `拥挤预报页面。高峰时段约为${pkHour}点，推荐入口为${gate}。`,
+      }[lang]
+    }
+    if (view === 'shows') {
+      if (selectedShow) {
+        return {
+          ko: `${selectedShow.event.title}. 장소는 ${selectedShow.event.place}입니다.`,
+          en: `${selectedShow.event.title} at ${selectedShow.event.place}.`,
+          ja: `${selectedShow.event.title}。会場は${selectedShow.event.place}です。`,
+          zh: `${selectedShow.event.title}，地点为${selectedShow.event.place}。`,
+        }[lang]
+      }
+      const cnt = live?.events?.length ?? 0
+      return {
+        ko: `공연 일정 화면입니다. 예정된 공연 ${cnt}건이 있으며, 공연을 누르면 공식 포스터와 상세 정보를 볼 수 있습니다.`,
+        en: `Concert schedule with ${cnt} upcoming events. Select any event to view its poster and details.`,
+        ja: `公演スケジュール画面です。${cnt}件の公演があり、選択すると公式ポスターを表示します。`,
+        zh: `演出日历页面，共有${cnt}场演出，点击任意演出可查看官方海报和详情。`,
+      }[lang]
+    }
+    if (view === 'care') {
+      return {
+        ko: `공원 시설 길찾기 화면입니다. 화장실, 수유실, 휠체어 대여, 응급시설을 선택하고 보행로 길안내를 받을 수 있습니다.`,
+        en: `Park facility navigation. Choose restrooms, nursing rooms, wheelchairs, or medical aid for walking directions.`,
+        ja: `施設案内画面です。トイレ、授乳室、車いす貸出、医務室を選んで道案内を利用できます。`,
+        zh: `公园设施导航页面。可选择卫生间、母婴室、轮椅租借或医务室进行步行导航。`,
+      }[lang]
+    }
+    return {
+      ko: `데이터 출처와 최근 ${site?.validation?.days ?? 247}일 실측 검증 결과 화면입니다.`,
+      en: `Data sources and historical forecast validation over ${site?.validation?.days ?? 247} days.`,
+      ja: `データ出典と過去${site?.validation?.days ?? 247}日間の検証結果です。`,
+      zh: `数据来源及过去${site?.validation?.days ?? 247}天预测验证结果。`,
+    }[lang]
+  }
+
+  const toggleVoice = () => {
+    const next = !voiceEnabled
+    setVoiceEnabled(next)
+    try {
+      window.localStorage.setItem(VOICE_GUIDE_KEY, next ? '1' : '0')
+    } catch {
+      // ignore storage errors
+    }
+    if (!next) {
+      stopSpeech()
+      setSpeaking(false)
+      return
+    }
+    speakNow(buildScreenSpeech())
+  }
+
+  useEffect(() => {
+    if (!voiceEnabled) return
+    speakNow(buildScreenSpeech())
+  }, [view, lang])
+
+  useEffect(() => () => stopSpeech(), [])
+
   let screen: ReactNode
   if (view === 'home') {
     screen = (
       <StartScreen
         textScale={textScale}
         onTextScale={setTextScale}
+        voiceEnabled={voiceEnabled}
+        speaking={speaking}
+        onToggleVoice={toggleVoice}
         onEnterMenu={() => navigate('menu')}
       />
     )
@@ -242,6 +349,9 @@ export default function App() {
         site={site}
         textScale={textScale}
         onTextScale={setTextScale}
+        voiceEnabled={voiceEnabled}
+        speaking={speaking}
+        onToggleVoice={toggleVoice}
         onBackHome={() => navigate('home')}
         onViewStatus={() => {
           setDayOffset(0)
@@ -253,31 +363,61 @@ export default function App() {
       />
     )
   } else {
-  const tabs: { id: ActiveView; label: string; short: string }[] = [
-    { id: 'forecast', label: '예보·출입문', short: '예보' },
-    { id: 'shows', label: '공연 일정', short: '공연' },
-    { id: 'care', label: '화장실·응급', short: '편의' },
-    { id: 'method', label: '데이터·검증', short: '검증' },
-  ]
+  const tabMap: Record<'ko' | 'en' | 'ja' | 'zh', { id: ActiveView; label: string; short: string }[]> = {
+    ko: [
+      { id: 'forecast', label: '예보·출입문', short: '예보' },
+      { id: 'shows', label: '공연 일정', short: '공연' },
+      { id: 'care', label: '화장실·응급', short: '편의' },
+      { id: 'method', label: '데이터·검증', short: '검증' },
+    ],
+    en: [
+      { id: 'forecast', label: 'Forecast & Gates', short: 'Forecast' },
+      { id: 'shows', label: 'Concerts', short: 'Shows' },
+      { id: 'care', label: 'Facilities & Aid', short: 'Care' },
+      { id: 'method', label: 'Data & Accuracy', short: 'Method' },
+    ],
+    ja: [
+      { id: 'forecast', label: '予報・ゲート', short: '予報' },
+      { id: 'shows', label: '公演予定', short: '公演' },
+      { id: 'care', label: '施設・応急', short: '施設' },
+      { id: 'method', label: 'データ検証', short: '検証' },
+    ],
+    zh: [
+      { id: 'forecast', label: '预报与入口', short: '预报' },
+      { id: 'shows', label: '演出日历', short: '演出' },
+      { id: 'care', label: '设施与急救', short: '设施' },
+      { id: 'method', label: '数据验证', short: '验证' },
+    ],
+  }
+  const tabs = tabMap[lang]
+
+  const homeLabel = { ko: '첫 화면으로', en: 'Home', ja: 'ホームへ', zh: '返回首页' }[lang]
+  const tabNavLabel = { ko: '기능 화면 전환', en: 'Section navigation', ja: '機能画面の切り替え', zh: '功能页面切换' }[lang]
+  const navLocText = {
+    ko: { tracking: '추적 중', finding: '찾는 중', watch: '내 위치' },
+    en: { tracking: 'Tracking', finding: 'Locating', watch: 'GPS' },
+    ja: { tracking: '追跡中', finding: '検索中', watch: '現在地' },
+    zh: { tracking: '追踪中', finding: '定位中', watch: '我的位置' },
+  }[lang]
 
   screen = (
     <div className="min-h-screen bg-paper text-ink">
-      {/* 상단 앱 바: 좁은 화면과 큰 글자 설정에서는 조작부를 다음 줄로 배치 */}
+      {/* 상단 앱 바: 첫 화면 홈 복귀 로고 + 4개 집중 뷰 탭 + 음성 안내 + 글자 크기 + 언어 + 내 위치 */}
       <header className="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur">
         <div className="flex min-h-[56px] flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-6 lg:px-8">
           <div className="flex shrink-0 items-center gap-2 sm:gap-4 lg:gap-6">
             <button
               type="button"
-              onClick={() => navigate('menu')}
-              aria-label="안내 선택 화면으로"
-              title="안내 선택 화면으로"
-              className="inline-flex min-w-0 shrink-0 items-center gap-2 rounded-[8px] px-1 py-0.5 text-[15px] font-bold tracking-[-0.02em] text-ink transition-colors hover:bg-sunk sm:text-[16px]"
+              onClick={() => navigate('home')}
+              aria-label={homeLabel}
+              title={homeLabel}
+              className="inline-flex min-w-0 shrink-0 items-center gap-2 rounded-[8px] px-1.5 py-1 text-[15px] font-bold tracking-[-0.02em] text-ink transition-colors hover:bg-sunk sm:text-[16px]"
             >
               <OlparkLogo day={now.getDate()} />
-              <span className="hidden md:inline">{t.brand}</span>
+              <span className="hidden sm:inline">{t.brand}</span>
             </button>
 
-            <nav aria-label="기능 화면 전환" role="tablist" className="flex gap-0.5 whitespace-nowrap text-[12px] font-medium text-ink-2 sm:gap-1 sm:text-[13.5px]">
+            <nav aria-label={tabNavLabel} role="tablist" className="flex gap-0.5 whitespace-nowrap text-[12px] font-medium text-ink-2 sm:gap-1 sm:text-[13.5px]">
               {tabs.map((tab) => {
                 const active = view === tab.id
                 return (
@@ -299,12 +439,16 @@ export default function App() {
             </nav>
           </div>
 
-          <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
+          <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-1 sm:gap-2">
             <div className="order-1">
-              <TextSizeControl value={textScale} onChange={setTextScale} />
+              <VoiceGuideButton enabled={voiceEnabled} speaking={speaking} onToggle={toggleVoice} compact />
             </div>
 
             <div className="order-2">
+              <TextSizeControl value={textScale} onChange={setTextScale} />
+            </div>
+
+            <div className="order-3">
               <LanguageMenu />
             </div>
 
@@ -314,7 +458,7 @@ export default function App() {
               disabled={virtualLocationActive}
               title={virtualLocationActive ? SIM_COPY[lang].badge : undefined}
               aria-pressed={watching}
-              className={`inline-flex items-center gap-1 whitespace-nowrap rounded-[10px] px-2 py-1 text-[11.5px] font-semibold transition-colors sm:gap-1.5 sm:px-3.5 sm:py-1.5 sm:text-[13px] ${
+              className={`order-4 inline-flex items-center gap-1 whitespace-nowrap rounded-[10px] px-2 py-1 text-[11.5px] font-semibold transition-colors sm:gap-1.5 sm:px-3.5 sm:py-1.5 sm:text-[13px] ${
                 virtualLocationActive ? 'bg-[#fff2d8] text-[#875313]' : watching
                   ? 'bg-[#3182f6] text-white'
                   : 'bg-[#e8f5ee] text-[#1b6b4b] hover:bg-[#d7eee2]'
@@ -324,7 +468,7 @@ export default function App() {
                 className={`h-2 w-2 rounded-full ${virtualLocationActive ? 'bg-[#b7791f]' : watching ? 'animate-pulse bg-white' : 'bg-[#1b6b4b]'}`}
                 aria-hidden
               />
-              <span className="sm:hidden">{virtualLocationActive ? simulationHeader : watching ? (userLoc ? '추적 중' : '찾는 중') : '내 위치'}</span>
+              <span className="sm:hidden">{virtualLocationActive ? simulationHeader : watching ? (userLoc ? navLocText.tracking : navLocText.finding) : navLocText.watch}</span>
               <span className="hidden sm:inline">{virtualLocationActive ? simulationHeader : watching ? (userLoc ? t.locTracking : t.locFinding) : t.locWatch}</span>
             </button>
           </div>
@@ -341,6 +485,9 @@ export default function App() {
             locError={locError}
             onToggleLocation={toggleLocation}
             onSimulationChange={setVirtualLocationActive}
+            voiceEnabled={voiceEnabled}
+            onToggleVoice={toggleVoice}
+            onSpeak={speakNow}
           />
         </motion.div>}
         {view !== 'care' && error && <p className="pt-16 text-center text-ink-2">{error}</p>}
@@ -421,7 +568,12 @@ export default function App() {
                     holidays={live.holidays ?? null}
                     now={now}
                     selectedEventUrl={selectedShow?.event.url ?? null}
-                    onSelectEvent={(event, dateIso) => setSelectedShow(event ? { event, dateIso } : null)}
+                    onSelectEvent={(event, dateIso) => {
+                      setSelectedShow(event ? { event, dateIso } : null)
+                      if (voiceEnabled && event) {
+                        speakNow(`${event.title}. ${event.place}`)
+                      }
+                    }}
                     onPick={(n) => {
                       setDayOffset(n)
                       setHour(null)

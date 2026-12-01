@@ -1,5 +1,5 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
-import { Accessibility } from 'lucide-react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { Accessibility, Volume2, VolumeX } from 'lucide-react'
 import { EMERGENCY_CONTACTS, FACILITY_CAT_META, externalMapUrl, type FacilityCategory, type FacilityFilter } from '../lib/facilities'
 import { distanceMeters, formatDistance, PARK_CENTER, type UserLocation } from '../lib/geo'
 import { T, gateName, useLang } from '../lib/i18n'
@@ -23,7 +23,7 @@ const FACILITY_FILTERS: { id: FacilityFilter; activeBg: string; dot?: string }[]
 ]
 
 /** Facility filters update this page's map; they never navigate to the forecast. */
-export function FacilityFinder({ careFilter, onFilter, userLoc, watching, locError, onToggleLocation, onSimulationChange }: {
+export function FacilityFinder({ careFilter, onFilter, userLoc, watching, locError, onToggleLocation, onSimulationChange, voiceEnabled = false, onToggleVoice, onSpeak }: {
   careFilter: FacilityFilter
   onFilter: (filter: FacilityFilter) => void
   userLoc: UserLocation | null
@@ -31,6 +31,9 @@ export function FacilityFinder({ careFilter, onFilter, userLoc, watching, locErr
   locError: string | null
   onToggleLocation: () => void
   onSimulationChange?: (enabled: boolean) => void
+  voiceEnabled?: boolean
+  onToggleVoice?: () => void
+  onSpeak?: (text: string) => void
 }) {
   const { lang } = useLang()
   const t = { ...T[lang], ...PARK_COPY[lang] }
@@ -110,6 +113,10 @@ export function FacilityFinder({ careFilter, onFilter, userLoc, watching, locErr
   const chooseFacility = (id: string) => {
     setSelectedFacId(id)
     setMapFocusMode('single')
+    if (voiceEnabled && onSpeak) {
+      const target = allFacilities.find((item) => item.id === id)
+      if (target) onSpeak(`${target.text[lang].name}. ${target.text[lang].spot}`)
+    }
   }
 
   const selectFilter = (next: FacilityFilter) => {
@@ -189,6 +196,23 @@ export function FacilityFinder({ careFilter, onFilter, userLoc, watching, locErr
     </div>
   )
 
+  const lastSpokenRouteRef = useRef('')
+  useEffect(() => {
+    if (!voiceEnabled || !onSpeak || !effectiveProj?.inside || !activeRoute || !selectedFac) {
+      lastSpokenRouteRef.current = ''
+      return
+    }
+    const accuracyLow = Boolean(effectiveLoc && effectiveLoc.accuracy > 35)
+    const msg = accuracyLow
+      ? t.gpsLowAccuracy
+      : `${selectedFac.text[lang].name}. ${t.routeTurn(activeRoute.nextTurn.kind, formatDistance(activeRoute.nextTurn.distanceM))}`
+    if (msg !== lastSpokenRouteRef.current) {
+      lastSpokenRouteRef.current = msg
+      onSpeak(msg)
+    }
+  }, [voiceEnabled, onSpeak, effectiveProj?.inside, activeRoute, selectedFac, effectiveLoc, lang, t])
+
+  const voiceBadgeLabel = { ko: voiceEnabled ? '음성 안내 켜짐' : '음성 안내 꺼짐', en: voiceEnabled ? 'Voice on' : 'Voice off', ja: voiceEnabled ? '音声オン' : '音声オフ', zh: voiceEnabled ? '语音开启' : '语音关闭' }[lang]
   const routeStatusNode =
     effectiveProj?.inside && activeRoute && selectedFac ? (
       <div data-park-route-status className="rounded-[14px] border border-line bg-white p-4 text-[13px] leading-relaxed text-ink">
@@ -206,6 +230,19 @@ export function FacilityFinder({ careFilter, onFilter, userLoc, watching, locErr
             </span>
             <span className="text-ink-2">· {t.routeDirLabel(t.compassDirs[activeRoute.bearing])}</span>
           </div>
+          {onToggleVoice && (
+            <button
+              type="button"
+              onClick={onToggleVoice}
+              aria-pressed={voiceEnabled}
+              className={`inline-flex min-h-8 items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-semibold transition-colors ${
+                voiceEnabled ? 'bg-[#1b6b4b] text-white' : 'bg-[#f2f4f6] text-ink-2 hover:text-ink'
+              }`}
+            >
+              {voiceEnabled ? <Volume2 size={13} aria-hidden="true" /> : <VolumeX size={13} aria-hidden="true" />}
+              <span>{voiceBadgeLabel}</span>
+            </button>
+          )}
         </div>
         {locError && !isDemoLoc && <p role="status" className="mt-2 font-semibold text-[#d92d3a]">{locError}</p>}
         <p className="mt-2 text-[18px] font-semibold leading-snug text-ink" aria-live="polite">
@@ -320,45 +357,63 @@ export function FacilityFinder({ careFilter, onFilter, userLoc, watching, locErr
 
       <div>
         <p className="mb-1.5 text-[12px] font-semibold text-ink-3">{t.facilityListCount(sortedFacilities.length)}</p>
-        <ul className="max-h-[260px] overflow-y-auto pr-1">
-          {sortedFacilities.map((f, idx) => {
-            const active = f.id === selectedFac?.id
-            const r = routeById.get(f.id)
-            const d = directDistById.get(f.id)
-            const cat = (careFilter !== 'all' ? careFilter : f.primary) as FacilityCategory
-            return (
-              <li key={f.id} className="border-t border-line first:border-t-0">
-                <button
-                  type="button"
-                  onClick={() => chooseFacility(f.id)}
-                  aria-pressed={active}
-                  className={`flex min-h-12 w-full items-center justify-between gap-2 rounded-[8px] px-2 py-2 text-left transition-colors ${
-                    active ? 'bg-[#f2f4f6] font-semibold text-ink' : 'text-ink-2 hover:bg-[#fafbfc]'
-                  }`}
-                >
-                  <span className="flex min-w-0 items-center gap-2">
-                    <span
-                      className="h-2 w-2 shrink-0 rounded-full"
-                      style={{ backgroundColor: FACILITY_CAT_META[cat].color }}
-                      aria-hidden
-                    />
-                    <span className="text-[14px] leading-snug text-ink">{f.text[lang].name}</span>
-                    {effectiveProj?.inside && idx === 0 && (
-                      <span className="shrink-0 rounded-[5px] bg-[#eff6ff] px-1.5 py-px text-[10px] font-bold text-[#3182f6]">
-                        {t.nearestBadge}
+        <div className="relative">
+          <ul className="max-h-[260px] overflow-y-auto pr-1 pb-4">
+            {sortedFacilities.map((f, idx) => {
+              const active = f.id === selectedFac?.id
+              const r = routeById.get(f.id)
+              const d = directDistById.get(f.id)
+              const cat = (careFilter !== 'all' ? careFilter : f.primary) as FacilityCategory
+              return (
+                <li key={f.id} className="border-t border-line first:border-t-0">
+                  <button
+                    type="button"
+                    onClick={() => chooseFacility(f.id)}
+                    aria-pressed={active}
+                    className={`flex min-h-12 w-full items-center justify-between gap-2 rounded-[8px] px-2 py-2 text-left transition-colors ${
+                      active ? 'bg-[#f2f4f6] font-semibold text-ink' : 'text-ink-2 hover:bg-[#fafbfc]'
+                    }`}
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span
+                        className="h-2 w-2 shrink-0 rounded-full"
+                        style={{ backgroundColor: FACILITY_CAT_META[cat].color }}
+                        aria-hidden
+                      />
+                      <span className="text-[14px] leading-snug text-ink">{f.text[lang].name}</span>
+                      {effectiveProj?.inside && idx === 0 && (
+                        <span className="shrink-0 rounded-[5px] bg-[#eff6ff] px-1.5 py-px text-[10px] font-bold text-[#3182f6]">
+                          {t.nearestBadge}
+                        </span>
+                      )}
+                    </span>
+                    {(r || d !== undefined) && (
+                      <span className="num shrink-0 text-[12px] font-semibold text-[#3182f6]">
+                        {t.distApprox(formatDistance(r ? r.distanceM : (d ?? 0)))}
                       </span>
                     )}
-                  </span>
-                  {(r || d !== undefined) && (
-                    <span className="num shrink-0 text-[12px] font-semibold text-[#3182f6]">
-                      {t.distApprox(formatDistance(r ? r.distanceM : (d ?? 0)))}
-                    </span>
-                  )}
-                </button>
-              </li>
-            )
-          })}
-        </ul>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+          {sortedFacilities.length > 5 && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-white via-white/85 to-transparent"
+            />
+          )}
+        </div>
+        {sortedFacilities.length > 5 && (
+          <p data-facility-scroll-hint="" className="mt-1 text-center text-[11.5px] font-medium text-ink-3">
+            {{
+              ko: `아래로 스크롤해 전체 ${sortedFacilities.length}곳 보기`,
+              en: `Scroll down to see all ${sortedFacilities.length} places`,
+              ja: `下にスクロールして全${sortedFacilities.length}件を表示`,
+              zh: `向下滚动查看全部${sortedFacilities.length}处`,
+            }[lang]}
+          </p>
+        )}
       </div>
 
       <div className="rounded-[12px] bg-[#fff1f2] p-3 text-[12px]">

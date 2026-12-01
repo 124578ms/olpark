@@ -1,16 +1,17 @@
+import { Home } from 'lucide-react'
 import { animate, useInView, useMotionValue, useTransform, motion } from 'motion/react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { gateName, levelLabel, useLang } from '../lib/i18n'
 import type { Level } from '../lib/model'
 
-/** 올림픽공원 딥그린(#1b6b4b) 날짜 엠블럼 */
-export function OlparkLogo({ day }: { day: number }) {
+/** 올림픽공원 딥그린(#1b6b4b) 홈 아이콘 */
+export function OlparkLogo(_props: { day?: number }) {
   return (
     <span
-      className="num inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] bg-[#1b6b4b] text-[13px] font-bold tracking-tight text-white shadow-xs"
-      aria-hidden
+      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[#1b6b4b] text-white shadow-xs"
+      aria-hidden="true"
     >
-      {day}
+      <Home size={16} strokeWidth={2.2} />
     </span>
   )
 }
@@ -52,15 +53,21 @@ export function LevelBadge({ level }: { level: Level }) {
   )
 }
 
-/** 숫자가 한 번 굴러 올라가는 효과 */
+/** 숫자가 한 번 굴러 올라가는 효과 (초기 렌더 시에도 실제 값 유지) */
 export function NumberRoll({ value, format }: { value: number; format: (n: number) => string }) {
   const ref = useRef<HTMLSpanElement>(null)
   const inView = useInView(ref, { once: true })
-  const mv = useMotionValue(0)
+  const mv = useMotionValue(value)
   const text = useTransform(mv, (v) => format(Math.round(v)))
+  const animatedRef = useRef(false)
   useEffect(() => {
-    if (!inView) return
-    const c = animate(mv, value, { duration: 0.75, ease: [0.22, 1, 0.36, 1] })
+    if (!inView || animatedRef.current) {
+      mv.set(value)
+      return
+    }
+    animatedRef.current = true
+    mv.set(Math.round(value * 0.6))
+    const c = animate(mv, value, { duration: 0.65, ease: [0.22, 1, 0.36, 1] })
     return () => c.stop()
   }, [inView, value, mv])
   return (
