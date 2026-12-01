@@ -99,7 +99,12 @@ export function FacilityFinder({ careFilter, onFilter, userLoc, watching, locErr
     setMapFocusMode('single')
     if (voiceEnabled && onSpeak) {
       const target = allFacilities.find((item) => item.id === id)
-      if (target) onSpeak(`${target.text[lang].name}. ${target.text[lang].spot}`)
+      if (target) {
+        const r = effectiveProj?.inside ? (routeById.get(id) ?? null) : null
+        const d = directDistById.get(id)
+        const base = buildFacilitySpeech(target, r, d)
+        onSpeak(r ? `${base} ${buildFullRouteSpeech(target, r)}` : base)
+      }
     }
   }
 
@@ -108,26 +113,127 @@ export function FacilityFinder({ careFilter, onFilter, userLoc, watching, locErr
     setMapFocusMode('overview')
     setOverviewNonce((n) => n + 1)
     const list = next === 'all' ? allFacilities : allFacilities.filter((facility) => facility.categories.includes(next))
+    let chosen = list[0]
     if (planner) {
       const nearest = [...list].sort(
         (a, b) => (planner.routeTo(a)?.distanceM ?? Infinity) - (planner.routeTo(b)?.distanceM ?? Infinity),
       )[0]
-      if (nearest) setSelectedFacId(nearest.id)
-    } else if (list[0]) setSelectedFacId(list[0].id)
+      if (nearest) chosen = nearest
+    }
+    if (chosen) setSelectedFacId(chosen.id)
+    if (voiceEnabled && onSpeak) {
+      const catSummary = {
+        ko: `${filterLabels[next]} ${list.length}곳을 공원 전체 지도에 표시했습니다.${chosen ? ` 현재 선택된 시설은 ${chosen.text.ko.name}이며, 목록이나 지도에서 시설을 고르거나 길안내 시작을 누르면 상세 보행 경로를 읽어드립니다.` : ''}`,
+        en: `Showing all ${list.length} ${filterLabels[next]} locations on the whole park map.${chosen ? ` Currently selected: ${chosen.text.en.name}. Choose a place or start guidance to hear walking directions.` : ''}`,
+        ja: `${filterLabels[next]}${list.length}か所を公園全体の地図に表示しました。${chosen ? `現在選択中は${chosen.text.ja.name}です。施設を選ぶか案内開始を押すと徒歩ルートを音声案内します。` : ''}`,
+        zh: `已在全园地图上显示全部${list.length}处${filterLabels[next]}。${chosen ? `当前已选择${chosen.text.zh.name}，选择设施或开始导航即可收听详细步行指引。` : ''}`,
+      }[lang]
+      onSpeak(catSummary)
+    }
   }
 
   const selectedFac = sortedFacilities.find((f) => f.id === selectedFacId) ?? sortedFacilities[0] ?? null
   const activeRoute = selectedFac && effectiveProj?.inside ? (routeById.get(selectedFac.id) ?? null) : null
   const selectedDistM = selectedFac ? directDistById.get(selectedFac.id) : undefined
 
+  const buildFacilitySpeech = (fac: (typeof allFacilities)[number], r: ParkRoute | null, directDist?: number) => {
+    const txt = fac.text[lang]
+    const features = [
+      fac.hasAccessibleRestroom ? t.badgeAccessibleWc : null,
+      fac.hasNursing ? t.badgeNursing : null,
+      fac.hasWheelchairRental ? t.badgeWheelchairRental : null,
+      fac.hasAedOrMedical ? t.badgeAed : null,
+    ].filter(Boolean)
+    const distM = r?.distanceM ?? directDist
+    const distPart = distM !== undefined ? t.distApprox(formatDistance(distM)) : ''
+    const gatePart = fac.nearGates.length > 0 ? fac.nearGates.map((g) => gateName(lang, g)).join(', ') : ''
+    return {
+      ko: [
+        `${txt.name}. ${txt.spot}.`,
+        txt.detail,
+        features.length ? `지원 편의: ${features.join(', ')}.` : '',
+        txt.hours ? `이용 시간: ${txt.hours}.` : '',
+        gatePart ? `가까운 출입문: ${gatePart}.` : '',
+        distPart ? `예상 거리: ${distPart}.` : '',
+        fac.phone ? `전화번호 ${fac.phone}.` : '',
+      ].filter(Boolean).join(' '),
+      en: [
+        `${txt.name}. ${txt.spot}.`,
+        txt.detail,
+        features.length ? `Features: ${features.join(', ')}.` : '',
+        txt.hours ? `Hours: ${txt.hours}.` : '',
+        gatePart ? `Near gates: ${gatePart}.` : '',
+        distPart ? `Distance: ${distPart}.` : '',
+        fac.phone ? `Phone: ${fac.phone}.` : '',
+      ].filter(Boolean).join(' '),
+      ja: [
+        `${txt.name}。${txt.spot}。`,
+        txt.detail,
+        features.length ? `設備: ${features.join('、')}。` : '',
+        txt.hours ? `利用時間: ${txt.hours}。` : '',
+        gatePart ? `最寄りゲート: ${gatePart}。` : '',
+        distPart ? `予想距離: ${distPart}。` : '',
+        fac.phone ? `電話番号 ${fac.phone}。` : '',
+      ].filter(Boolean).join(' '),
+      zh: [
+        `${txt.name}。${txt.spot}。`,
+        txt.detail,
+        features.length ? `配备设施: ${features.join('、')}。` : '',
+        txt.hours ? `开放时间: ${txt.hours}。` : '',
+        gatePart ? `邻近入口: ${gatePart}。` : '',
+        distPart ? `预计距离: ${distPart}。` : '',
+        fac.phone ? `电话 ${fac.phone}。` : '',
+      ].filter(Boolean).join(' '),
+    }[lang]
+  }
+
+  const buildFullRouteSpeech = (fac: (typeof allFacilities)[number], r: ParkRoute) => {
+    const dir = t.compassDirs[r.bearing]
+    const wpChain = [t.routeFromMe, ...r.waypoints, fac.text[lang].name].join(', ')
+    const turnMsg = effectiveLoc && effectiveLoc.accuracy > 35
+      ? t.gpsLowAccuracy
+      : t.routeTurn(r.nextTurn.kind, formatDistance(r.nextTurn.distanceM))
+    const stepNote = routeProfile === 'avoid-steps'
+      ? { ko: '계단 피하기 경로가 적용되었습니다.', en: 'Step-free route avoiding stairs is active.', ja: '階段を避けるルートが適用されています。', zh: '已启用避开台阶路线。' }[lang]
+      : r.steps
+        ? t.routeHasSteps
+        : ''
+    return {
+      ko: `${fac.text.ko.name}까지 도보 길안내입니다. 총 거리 ${t.routeSummary(formatDistance(r.distanceM), r.walkMin)}, ${t.routeDirLabel(dir)}. ${stepNote} 다음 안내: ${turnMsg}. 전체 경유지: ${wpChain}.`,
+      en: `Walking route to ${fac.text.en.name}. ${t.routeSummary(formatDistance(r.distanceM), r.walkMin)}, ${t.routeDirLabel(dir)}. ${stepNote} Next direction: ${turnMsg}. Waypoints: ${wpChain}.`,
+      ja: `${fac.text.ja.name}までの徒歩ルート案内です。${t.routeSummary(formatDistance(r.distanceM), r.walkMin)}、${t.routeDirLabel(dir)}。${stepNote} 次の案内: ${turnMsg}。経由地: ${wpChain}。`,
+      zh: `前往${fac.text.zh.name}的步行导航。${t.routeSummary(formatDistance(r.distanceM), r.walkMin)}，${t.routeDirLabel(dir)}。${stepNote} 下一步提示：${turnMsg}。途经点：${wpChain}。`,
+    }[lang]
+  }
+
   const startNavigation = () => {
     if (navigating && watching) {
       setNavigating(false)
       onToggleLocation()
+      if (voiceEnabled && onSpeak) {
+        onSpeak({
+          ko: '도보 길안내를 종료했습니다.',
+          en: 'Walking guidance ended.',
+          ja: '徒歩ルート案内を終了しました。',
+          zh: '已结束步行导航。',
+        }[lang])
+      }
     } else {
       setMapFocusMode('single')
       setNavigating(true)
       if (!watching) onToggleLocation()
+      if (voiceEnabled && onSpeak && selectedFac) {
+        if (activeRoute) {
+          onSpeak(buildFullRouteSpeech(selectedFac, activeRoute))
+        } else {
+          onSpeak({
+            ko: `${selectedFac.text.ko.name}까지 위치 확인 및 도보 길안내를 시작합니다. 현재 위치가 확인되면 회전 방향과 경유지를 바로 읽어드립니다.`,
+            en: `Starting walking guidance to ${selectedFac.text.en.name}. Directions will be spoken as soon as GPS locks.`,
+            ja: `${selectedFac.text.ja.name}への徒歩案内を開始します。現在地が確定すると経路を音声でお知らせします。`,
+            zh: `正在开启前往${selectedFac.text.zh.name}的步行导航。定位成功后将立即语音播报路线。`,
+          }[lang])
+        }
+      }
     }
   }
 
@@ -159,6 +265,8 @@ export function FacilityFinder({ careFilter, onFilter, userLoc, watching, locErr
         onSelectFacility={chooseFacility}
         route={activeRoute}
         userLoc={effectiveLoc}
+        watching={watching}
+        onToggleLocation={onToggleLocation}
         following={navigating && watching}
         facing={facing}
         compass={compass}
@@ -167,23 +275,57 @@ export function FacilityFinder({ careFilter, onFilter, userLoc, watching, locErr
     </div>
   )
 
-  const lastSpokenRouteRef = useRef('')
+  const lastSpokenRouteKeyRef = useRef('')
+  const lastSpokenTurnRef = useRef('')
+  const lastSpokenAlertRef = useRef('')
   useEffect(() => {
-    if (!voiceEnabled || !onSpeak || !effectiveProj?.inside || !activeRoute || !selectedFac) {
-      lastSpokenRouteRef.current = ''
+    if (!voiceEnabled || !onSpeak) {
+      lastSpokenRouteKeyRef.current = ''
+      lastSpokenTurnRef.current = ''
+      lastSpokenAlertRef.current = ''
       return
     }
-    const accuracyLow = Boolean(effectiveLoc && effectiveLoc.accuracy > 35)
-    const msg = accuracyLow
-      ? t.gpsLowAccuracy
-      : `${selectedFac.text[lang].name}. ${t.routeTurn(activeRoute.nextTurn.kind, formatDistance(activeRoute.nextTurn.distanceM))}`
-    if (msg !== lastSpokenRouteRef.current) {
-      lastSpokenRouteRef.current = msg
-      onSpeak(msg)
+    if (locError) {
+      if (locError !== lastSpokenAlertRef.current) {
+        lastSpokenAlertRef.current = locError
+        onSpeak(locError)
+      }
+      return
     }
-  }, [voiceEnabled, onSpeak, effectiveProj?.inside, activeRoute, selectedFac, effectiveLoc, lang, t])
+    if (effectiveProj && !effectiveProj.inside) {
+      const outsideMsg = t.routeOutsideHint(formatDistance(effectiveProj.centerDistM))
+      if (outsideMsg !== lastSpokenAlertRef.current) {
+        lastSpokenAlertRef.current = outsideMsg
+        onSpeak(outsideMsg)
+      }
+      return
+    }
+    lastSpokenAlertRef.current = ''
+    if (!effectiveProj?.inside || !activeRoute || !selectedFac) {
+      lastSpokenRouteKeyRef.current = ''
+      lastSpokenTurnRef.current = ''
+      return
+    }
+    const routeKey = `${selectedFac.id}:${routeProfile}`
+    const accuracyLow = Boolean(effectiveLoc && effectiveLoc.accuracy > 35)
+    const turnMsg = accuracyLow
+      ? t.gpsLowAccuracy
+      : t.routeTurn(activeRoute.nextTurn.kind, formatDistance(activeRoute.nextTurn.distanceM))
+    if (routeKey !== lastSpokenRouteKeyRef.current) {
+      lastSpokenRouteKeyRef.current = routeKey
+      lastSpokenTurnRef.current = turnMsg
+      onSpeak(buildFullRouteSpeech(selectedFac, activeRoute))
+      return
+    }
+    if (turnMsg !== lastSpokenTurnRef.current) {
+      lastSpokenTurnRef.current = turnMsg
+      onSpeak(turnMsg)
+    }
+  }, [voiceEnabled, onSpeak, locError, effectiveProj?.inside, effectiveProj?.centerDistM, activeRoute, selectedFac, routeProfile, effectiveLoc, lang, t])
 
   const voiceBadgeLabel = { ko: voiceEnabled ? '음성 안내 켜짐' : '음성 안내 꺼짐', en: voiceEnabled ? 'Voice on' : 'Voice off', ja: voiceEnabled ? '音声オン' : '音声オフ', zh: voiceEnabled ? '语音开启' : '语音关闭' }[lang]
+  const speakRouteBtnLabel = { ko: '경로 전체 듣기', en: 'Read full route', ja: '全ルートを聴く', zh: '朗读全程路线' }[lang]
+  const speakCardBtnLabel = { ko: '시설 음성 듣기', en: 'Listen', ja: '音声で聴く', zh: '语音播报' }[lang]
   const routeStatusNode =
     effectiveProj?.inside && activeRoute && selectedFac ? (
       <div data-park-route-status className="rounded-[14px] border border-line bg-white p-4 text-[13px] leading-relaxed text-ink">
@@ -197,19 +339,32 @@ export function FacilityFinder({ careFilter, onFilter, userLoc, watching, locErr
             </span>
             <span className="text-ink-2">· {t.routeDirLabel(t.compassDirs[activeRoute.bearing])}</span>
           </div>
-          {onToggleVoice && (
-            <button
-              type="button"
-              onClick={onToggleVoice}
-              aria-pressed={voiceEnabled}
-              className={`inline-flex min-h-8 items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-semibold transition-colors ${
-                voiceEnabled ? 'bg-[#1b6b4b] text-white' : 'bg-[#f2f4f6] text-ink-2 hover:text-ink'
-              }`}
-            >
-              {voiceEnabled ? <Volume2 size={13} aria-hidden="true" /> : <VolumeX size={13} aria-hidden="true" />}
-              <span>{voiceBadgeLabel}</span>
-            </button>
-          )}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {onSpeak && (
+              <button
+                type="button"
+                data-speak-route=""
+                onClick={() => onSpeak(buildFullRouteSpeech(selectedFac, activeRoute))}
+                className="inline-flex min-h-8 items-center gap-1 rounded-full bg-[#e8f5ee] px-2.5 py-1 text-[11.5px] font-semibold text-[#1b6b4b] transition-colors hover:bg-[#d7eee2]"
+              >
+                <Volume2 size={13} aria-hidden="true" />
+                <span>{speakRouteBtnLabel}</span>
+              </button>
+            )}
+            {onToggleVoice && (
+              <button
+                type="button"
+                onClick={onToggleVoice}
+                aria-pressed={voiceEnabled}
+                className={`inline-flex min-h-8 items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-semibold transition-colors ${
+                  voiceEnabled ? 'bg-[#1b6b4b] text-white' : 'bg-[#f2f4f6] text-ink-2 hover:text-ink'
+                }`}
+              >
+                {voiceEnabled ? <Volume2 size={13} aria-hidden="true" /> : <VolumeX size={13} aria-hidden="true" />}
+                <span>{voiceBadgeLabel}</span>
+              </button>
+            )}
+          </div>
         </div>
         {locError && <p role="status" className="mt-2 font-semibold text-[#d92d3a]">{locError}</p>}
         <p className="mt-2 text-[18px] font-semibold leading-snug text-ink" aria-live="polite">
@@ -301,6 +456,20 @@ export function FacilityFinder({ careFilter, onFilter, userLoc, watching, locErr
           <p className="mt-2 text-[12px] text-ink-2">{selectedFac.positionKind === 'area' ? t.positionArea : selectedFac.positionKind === 'building' ? t.positionBuilding : t.positionOsm} · <a href={`https://www.openstreetmap.org/${selectedFac.osmRef}`} target="_blank" rel="noreferrer" className="underline underline-offset-2">{t.positionSource}</a></p>
 
           <div className="mt-2.5 flex flex-wrap gap-2">
+            {onSpeak && (
+              <button
+                type="button"
+                data-speak-card=""
+                onClick={() => {
+                  const base = buildFacilitySpeech(selectedFac, activeRoute, selectedDistM)
+                  onSpeak(activeRoute ? `${base} ${buildFullRouteSpeech(selectedFac, activeRoute)}` : base)
+                }}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-[8px] bg-[#e8f5ee] px-3 py-2 text-[13px] font-semibold text-[#1b6b4b] transition-colors hover:bg-[#d7eee2]"
+              >
+                <Volume2 size={15} aria-hidden="true" />
+                <span>{speakCardBtnLabel}</span>
+              </button>
+            )}
             <a
               href={externalMapUrl(selectedFac)}
               target="_blank"

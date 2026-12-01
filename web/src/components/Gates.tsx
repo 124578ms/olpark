@@ -45,12 +45,7 @@ export function Gates({ loads, hour, best, rows, venueId, onVenue, events, userL
 
   return <Card className="p-4 sm:p-6">
     <section data-gate-guide aria-labelledby="gate-guide-heading">
-      <WidgetHead id="gate-guide-heading" title={t.gatesTitle} subtitle={`${formatHour(lang, hour)} 추천 문과 2025년 ${fmtNum(lang, rows)}대 입차 비율`} right={
-        <button type="button" onClick={onToggleLocation} aria-pressed={watching} className={`inline-flex min-h-11 items-center gap-1.5 rounded-[10px] px-3 py-2 text-[13px] font-semibold transition-colors ${watching ? 'bg-[#3182f6] text-white' : 'bg-[#f2f4f6] text-ink hover:bg-[#e5e8eb]'}`}>
-          <span className={`h-1.5 w-1.5 rounded-full ${watching ? 'animate-pulse bg-white' : 'bg-[#3182f6]'}`} aria-hidden />
-          {watching ? (userLoc ? T[lang].locTracking : T[lang].locFinding) : t.locWatch}
-        </button>
-      } />
+      <WidgetHead id="gate-guide-heading" title={t.gatesTitle} subtitle={`${formatHour(lang, hour)} 추천 문과 2025년 ${fmtNum(lang, rows)}대 입차 비율`} />
       <div className="mt-2.5 flex flex-wrap gap-1.5" role="group" aria-label="Destination selector">
         {VENUES_GUIDE.map((v) => {
           const on = v.id === venueId
@@ -75,7 +70,7 @@ export function Gates({ loads, hour, best, rows, venueId, onVenue, events, userL
         {park ? <Suspense fallback={<p role="status" className="py-16 text-center text-[14px] text-ink-2">{t.mapLoading}</p>}><GeographicParkMap
           data={park} mode="gates" best={best} highlightVenue={guide.mapName}
           facilities={[]} selectedFacilityId={null} onSelectFacility={() => {}}
-          route={null} userLoc={userLoc} following={false} facing={facing} compass={compass}
+          route={null} userLoc={userLoc} watching={watching} onToggleLocation={onToggleLocation} following={false} facing={facing} compass={compass}
         /></Suspense> : <div role="status" className="rounded-[14px] border border-line bg-sunk px-4 py-16 text-center text-[14px] text-ink-2">{mapError ? <>{t.mapLoadError}<button type="button" className="ml-3 min-h-11 rounded-[8px] bg-white px-4 font-semibold" onClick={retryMap}>{t.retryMap}</button></> : t.mapLoading}</div>}
       </div>
       <div className="mt-3 flex flex-col gap-3">

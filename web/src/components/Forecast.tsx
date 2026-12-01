@@ -1,3 +1,4 @@
+import { Volume2 } from 'lucide-react'
 import {
   T,
   fmtNum,
@@ -9,6 +10,7 @@ import {
   formatHour,
   formatHourRange,
   formatWeatherHour,
+  gateName,
   levelLabel,
   scaleText,
   translateHoliday,
@@ -34,6 +36,7 @@ function headlineText(lang: Lang, offset: number, d: Date, ps: number, pe: numbe
 
 /** Row 1: 상단 컴팩트 요약 카드 (오늘의 답 · 한산한 시간 · 추천 문 · 실시간 현황 · 오늘 공연) */
 export function ForecastSummary({
+  site,
   date,
   dayOffset,
   values,
@@ -43,7 +46,9 @@ export function ForecastSummary({
   gate,
   live,
   events,
+  onSpeak,
 }: {
+  site: SiteData
   date: Date
   dayOffset: number
   values: number[]
@@ -53,6 +58,7 @@ export function ForecastSummary({
   gate: GateLoad
   live: Live | null
   events: ParkEvent[]
+  onSpeak?: (text: string) => void
 }) {
   const { lang } = useLang()
   const t = T[lang]
@@ -60,6 +66,66 @@ export function ForecastSummary({
   const quiet = quietestHour(values, dayOffset === 0 && nowHour !== null ? nowHour + 1 : 9)
   const subject = formatDaySubject(lang, dayOffset, date)
   const showSubRow = (dayOffset === 0 && live && (live.parking || live.people)) || events.length > 0
+  const headline = headlineText(lang, dayOffset, date, ps, pe)
+  const selectedCars = values[hour]
+  const selectedLv = levelLabel(lang, levelOf(site, selectedCars))
+  const recGate = gateName(lang, gate.gate)
+  const speakBtnLabel = { ko: '예보 듣기', en: 'Listen', ja: '予報を聴く', zh: '收听预报' }[lang]
+
+  const buildForecastSpeech = () => {
+    const livePart =
+      dayOffset === 0 && live
+        ? [
+            live.parking ? `${t.liveParking} ${fmtNum(lang, live.parking.sum)}${t.carUnit}` : '',
+            live.people ? `${t.livePeople} ${translatePeopleLevel(lang, live.people.level)}` : '',
+          ]
+            .filter(Boolean)
+            .join(', ')
+        : ''
+    const showPart =
+      events.length > 0
+        ? {
+            ko: `당일 예정 공연은 ${events.length}건으로, ${events.slice(0, 2).map((e) => e.title).join(', ')} 등이 있습니다.`,
+            en: `${events.length} concert events scheduled, including ${events.slice(0, 2).map((e) => e.title).join(', ')}.`,
+            ja: `当日の公演は${events.length}件で、${events.slice(0, 2).map((e) => e.title).join('、')}などが予定されています。`,
+            zh: `当天共有${events.length}场演出，包括${events.slice(0, 2).map((e) => e.title).join('、')}。`,
+          }[lang]
+        : ''
+    return {
+      ko: [
+        `${formatDateLabel(lang, date)}. ${headline}.`,
+        `한산한 시간은 ${formatHour(lang, quiet)}, 선택한 ${formatHour(lang, hour)} 예상 주차는 약 ${fmtNum(lang, selectedCars)}대 ${selectedLv} 수준이며 추천 출입문은 ${recGate}입니다.`,
+        livePart ? `현재 실시간 현황은 ${livePart}입니다.` : '',
+        showPart,
+      ]
+        .filter(Boolean)
+        .join(' '),
+      en: [
+        `${formatDateLabel(lang, date)}. ${headline}.`,
+        `Quietest hour is ${formatHour(lang, quiet)}. At ${formatHour(lang, hour)}, expected parking is ${fmtNum(lang, selectedCars)} cars (${selectedLv}) and the recommended gate is ${recGate}.`,
+        livePart ? `Live status: ${livePart}.` : '',
+        showPart,
+      ]
+        .filter(Boolean)
+        .join(' '),
+      ja: [
+        `${formatDateLabel(lang, date)}。${headline}。`,
+        `空いている時間は${formatHour(lang, quiet)}、${formatHour(lang, hour)}の予想駐車は${fmtNum(lang, selectedCars)}台（${selectedLv}）、おすすめゲートは${recGate}です。`,
+        livePart ? `現在の状況は${livePart}です。` : '',
+        showPart,
+      ]
+        .filter(Boolean)
+        .join(' '),
+      zh: [
+        `${formatDateLabel(lang, date)}。${headline}。`,
+        `较空闲时段为${formatHour(lang, quiet)}，${formatHour(lang, hour)}预计停车约${fmtNum(lang, selectedCars)}辆（${selectedLv}），推荐入口为${recGate}。`,
+        livePart ? `实时情况：${livePart}。` : '',
+        showPart,
+      ]
+        .filter(Boolean)
+        .join(' '),
+    }[lang]
+  }
 
   return (
     <Card className="p-4 sm:px-6 sm:py-5">
@@ -69,12 +135,23 @@ export function ForecastSummary({
             <span className="inline-flex items-center rounded-[6px] bg-[#e8f5ee] px-2 py-0.5 text-[12px] font-semibold text-[#1b6b4b]">
               {formatDateLabel(lang, date)}
             </span>
+            {onSpeak && (
+              <button
+                type="button"
+                data-speak-card=""
+                onClick={() => onSpeak(buildForecastSpeech())}
+                className="inline-flex items-center gap-1 rounded-full bg-[#f2f4f6] px-2.5 py-0.5 text-[11.5px] font-semibold text-[#1b6b4b] transition-colors hover:bg-[#e8f5ee]"
+              >
+                <Volume2 size={12} aria-hidden="true" />
+                <span>{speakBtnLabel}</span>
+              </button>
+            )}
           </div>
           <h1
             id="answer"
             className="mt-1.5 text-balance text-[23px] font-bold leading-[1.22] tracking-[-0.03em] text-ink sm:text-[30px]"
           >
-            {headlineText(lang, dayOffset, date, ps, pe)}
+            {headline}
           </h1>
         </div>
 

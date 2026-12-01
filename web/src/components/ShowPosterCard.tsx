@@ -1,4 +1,4 @@
-import { ArrowLeft, Calendar, Clock, ExternalLink, MapPin, Ticket, UserCheck } from 'lucide-react'
+import { ArrowLeft, Calendar, Clock, ExternalLink, MapPin, Ticket, UserCheck, Volume2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { formatMd, formatTimeHM, scaleBadge, translatePlace, useLang } from '../lib/i18n'
 import { isoDate, venueScale, type ParkEvent } from '../lib/live'
@@ -15,6 +15,7 @@ const COPY = {
     price: '티켓 가격',
     forecastBtn: '이 날 예보 보기',
     officialBtn: '공식 상세 페이지',
+    speakBtn: '음성 듣기',
     noPoster: '공연 포스터 이미지를 불러올 수 없어요',
     startSuffix: ' 시작',
   },
@@ -27,6 +28,7 @@ const COPY = {
     price: 'Ticket price',
     forecastBtn: 'View forecast for this day',
     officialBtn: 'Official event page',
+    speakBtn: 'Listen',
     noPoster: 'Event poster unavailable',
     startSuffix: ' start',
   },
@@ -39,6 +41,7 @@ const COPY = {
     price: 'チケット料金',
     forecastBtn: 'この日の予報を見る',
     officialBtn: '公式詳細ページ',
+    speakBtn: '音声案内',
     noPoster: 'ポスター画像を読み込めません',
     startSuffix: ' 開演',
   },
@@ -51,6 +54,7 @@ const COPY = {
     price: '门票价格',
     forecastBtn: '查看当天预报',
     officialBtn: '官方详情页',
+    speakBtn: '语音播报',
     noPoster: '暂无海报图片',
     startSuffix: ' 开演',
   },
@@ -62,12 +66,14 @@ export function ShowPosterCard({
   now,
   onGoForecast,
   onClose,
+  onSpeak,
 }: {
   event: ParkEvent
   dateIso?: string
   now: Date
   onGoForecast: (offset: number) => void
   onClose: () => void
+  onSpeak?: (text: string) => void
 }) {
   const { lang } = useLang()
   const c = COPY[lang]
@@ -113,27 +119,54 @@ export function ShowPosterCard({
   const beginLabel = formatMd(lang, new Date(`${event.begin}T00:00:00`))
   const endLabel = formatMd(lang, new Date(`${event.end}T00:00:00`))
   const periodText = event.begin === event.end ? beginLabel : `${beginLabel} – ${endLabel}`
+  const placeName = translatePlace(lang, event.place)
+
+  const buildShowSpeech = () =>
+    [
+      `${event.title}.`,
+      { ko: `장소는 ${placeName}입니다.`, en: `Venue: ${placeName}.`, ja: `会場は${placeName}です。`, zh: `场馆为${placeName}。` }[lang],
+      `${c.period}: ${periodText}.`,
+      timeText ? `${c.time}: ${timeText}.` : '',
+      event.runtime ? `${c.runtime}: ${event.runtime}.` : '',
+      event.age ? `${c.age}: ${event.age}.` : '',
+      event.price ? `${c.price}: ${event.price}.` : '',
+    ]
+      .filter(Boolean)
+      .join(' ')
 
   return (
     <Card className="p-4 sm:p-6">
       <div data-show-poster-card="">
-        {/* Header: Venue + scale badge & back button */}
+        {/* Header: Venue + scale badge & speak/back buttons */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#f2f4f6] px-2.5 py-1 text-[12px] font-semibold text-ink">
               <MapPin size={13} aria-hidden="true" />
-              {translatePlace(lang, event.place)}
+              {placeName}
             </span>
             {badge && <span className={`rounded-[7px] px-2 py-1 text-[11.5px] font-bold ${badgeCls}`}>{badge}</span>}
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-[9px] border border-line bg-white px-2.5 py-1 text-[12.5px] font-semibold text-ink-2 transition-colors hover:bg-[#f2f4f6] hover:text-ink"
-          >
-            <ArrowLeft size={14} aria-hidden="true" />
-            <span>{c.backImpact}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {onSpeak && (
+              <button
+                type="button"
+                data-speak-card=""
+                onClick={() => onSpeak(buildShowSpeech())}
+                className="inline-flex min-h-9 items-center gap-1 rounded-[9px] bg-[#e8f5ee] px-2.5 py-1 text-[12.5px] font-semibold text-[#1b6b4b] transition-colors hover:bg-[#d7eee2]"
+              >
+                <Volume2 size={14} aria-hidden="true" />
+                <span>{c.speakBtn}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-[9px] border border-line bg-white px-2.5 py-1 text-[12.5px] font-semibold text-ink-2 transition-colors hover:bg-[#f2f4f6] hover:text-ink"
+            >
+              <ArrowLeft size={14} aria-hidden="true" />
+              <span>{c.backImpact}</span>
+            </button>
+          </div>
         </div>
 
         {/* Official KSPO Concert Poster */}

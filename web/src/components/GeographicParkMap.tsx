@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import * as L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { Camera, Compass, Crosshair, LocateFixed, Maximize2, Minus, Plus, X } from 'lucide-react'
-import { gateName, useLang } from '../lib/i18n'
+import { Camera, Compass, LocateFixed, Maximize2, Minus, Plus, X } from 'lucide-react'
+import { T, gateName, useLang } from '../lib/i18n'
 import type { UserLocation } from '../lib/geo'
 import { GATE_COORDS } from '../lib/geo'
 import { formatDistance } from '../lib/geo'
@@ -16,7 +16,7 @@ import { insidePark, type ParkData } from '../lib/parkData'
 import type { ParkRoute } from '../lib/parkRouting'
 import type { GateLoad } from '../lib/model'
 
-type Props = { data: ParkData; facilities: MappedFacility[]; selectedFacilityId: string | null; onSelectFacility: (id: string) => void; userLoc: UserLocation | null; route: ParkRoute | null; following: boolean; onStopNavigation?: () => void; facing: Facing | null; compass: DeviceHeading } & (
+type Props = { data: ParkData; facilities: MappedFacility[]; selectedFacilityId: string | null; onSelectFacility: (id: string) => void; userLoc: UserLocation | null; watching?: boolean; onToggleLocation?: () => void; route: ParkRoute | null; following: boolean; onStopNavigation?: () => void; facing: Facing | null; compass: DeviceHeading } & (
   | { mode: 'gates'; best: GateLoad; highlightVenue: string | null; viewMode?: never; overviewNonce?: never; activeCategory?: never }
   | { mode: 'care'; viewMode?: 'overview' | 'single'; overviewNonce?: number; activeCategory?: FacilityCategory; best?: never; highlightVenue?: never }
 )
@@ -41,13 +41,15 @@ function label(text: string, className: string) {
 }
 
 function MapSurface({ expanded = false, onExpand, mapStyle, onMapStyle, ...props }: Props & { expanded?: boolean; onExpand?: () => void; mapStyle: 'street' | 'park'; onMapStyle: (style: 'street' | 'park') => void }) {
-  const { data, facilities, selectedFacilityId, onSelectFacility, userLoc, route, mode, best, highlightVenue, viewMode, overviewNonce, activeCategory, following, facing, compass } = props
+  const { data, facilities, selectedFacilityId, onSelectFacility, userLoc, watching = false, onToggleLocation, route, mode, best, highlightVenue, viewMode, overviewNonce, activeCategory, following, facing, compass } = props
   const { lang } = useLang()
   const copy = COPY[lang]
+  const t = T[lang]
   const view = MAP_VIEW_COPY[lang]
   const containerRef = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<L.Map | null>(null)
   const [follow, setFollow] = useState(following)
+  const pendingLocateRef = useRef(false)
   const [tileError, setTileError] = useState(false)
   const [zoomLimits, setZoomLimits] = useState({ minimum: false, maximum: false })
   const vectorRef = useRef<L.GeoJSON | null>(null)
@@ -244,6 +246,21 @@ function MapSurface({ expanded = false, onExpand, mapStyle, onMapStyle, ...props
   useEffect(() => { setFollow(following) }, [following])
   useEffect(() => { followStartedRef.current = false }, [map, follow])
   useEffect(() => {
+    if (!watching) {
+      pendingLocateRef.current = false
+      return
+    }
+    if (pendingLocateRef.current && map && userLoc) {
+      pendingLocateRef.current = false
+      if (insidePark(data, userLoc)) {
+        setFollow(true)
+        map.setView([userLoc.lat, userLoc.lng], 18, { animate: false })
+      } else {
+        map.fitBounds(data.boundary, { padding: [16, 16], animate: false })
+      }
+    }
+  }, [watching, map, userLoc, data])
+  useEffect(() => {
     if (!map || !follow || !userLoc || !insidePark(data, userLoc) || zoomingRef.current) return
     if (!followStartedRef.current) {
       map.setView([userLoc.lat, userLoc.lng], Math.max(17.5, map.getZoom()), { animate: false })
@@ -288,8 +305,33 @@ function MapSurface({ expanded = false, onExpand, mapStyle, onMapStyle, ...props
         <button type="button" className={`${button} px-2 text-[13px] font-semibold`} aria-label={copy.fit} onClick={() => { setFollow(false); map?.fitBounds(data.boundary, { padding: [16, 16], animate: false }) }}>{copy.all}</button>
       </div>
       <div className="flex">
-        <button type="button" className={button} aria-label={copy.target} title={copy.target} disabled={mode === 'care' && !selected} onClick={() => { const target = mode === 'care' ? selected : venue; setFollow(false); if (target) map?.setView([target.lat, target.lng], 18, { animate: false }); else map?.fitBounds(data.boundary, { animate: false }) }}><Crosshair size={19} aria-hidden /></button>
-        <button type="button" className={`${button} ${follow ? 'bg-[#e8f5ee] text-[#1b6b4b]' : ''}`} aria-label={copy.location} title={copy.location} aria-pressed={follow} disabled={!userLoc} onClick={() => { if (userLoc && insidePark(data, userLoc)) { setFollow(true); map?.setView([userLoc.lat, userLoc.lng], 18, { animate: false }) } else map?.fitBounds(data.boundary, { animate: false }) }}><LocateFixed size={19} aria-hidden /></button>
+        <button
+          type="button"
+          data-map-locate-btn=""
+          className={`${button} ${(watching || follow) ? 'bg-[#3182f6] text-white hover:bg-[#1b64da]' : ''}`}
+          aria-label={watching ? (userLoc ? t.locTracking : t.locFinding) : t.locWatch}
+          title={watching ? (userLoc ? t.locTracking : t.locFinding) : t.locWatch}
+          aria-pressed={watching || follow}
+          disabled={!onToggleLocation && !userLoc}
+          onClick={() => {
+            if (!watching) {
+              pendingLocateRef.current = true
+              onToggleLocation?.()
+              return
+            }
+            if (userLoc && insidePark(data, userLoc) && !follow) {
+              setFollow(true)
+              map?.setView([userLoc.lat, userLoc.lng], 18, { animate: false })
+              return
+            }
+            pendingLocateRef.current = false
+            setFollow(false)
+            if (onToggleLocation) onToggleLocation()
+            else map?.fitBounds(data.boundary, { animate: false })
+          }}
+        >
+          <LocateFixed size={19} aria-hidden />
+        </button>
       </div>
     </div>
     <div className="geographic-map-frame">

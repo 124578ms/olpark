@@ -16,7 +16,7 @@ import { VoiceGuideButton } from './components/VoiceGuideButton'
 import { OlparkLogo } from './components/ui'
 import type { FacilityFilter } from './lib/facilities'
 import type { UserLocation } from './lib/geo'
-import { T, gateName, useLang } from './lib/i18n'
+import { T, fmtNum, formatDateLabel, formatHour, formatHourRange, gateName, levelLabel, translatePeopleLevel, translatePlace, useLang } from './lib/i18n'
 import { speakText, stopSpeech } from './lib/speech'
 import {
   applyLiveCalibration,
@@ -38,9 +38,11 @@ import {
   forecast,
   gateLoads,
   holidayEffectOf,
+  levelOf,
   loadSite,
   nowKST,
   peakWindow,
+  quietestHour,
   recommendGateForVenue,
   type SiteData,
   type VenueId,
@@ -245,64 +247,104 @@ export default function App() {
   }
 
   const buildScreenSpeech = () => {
-    const pkHour = values.length ? peakWindow(values)[0] : 12
+    const [pkStart, pkEnd] = values.length ? peakWindow(values) : [14, 16]
+    const quiet = values.length ? quietestHour(values, dayOffset === 0 ? now.getHours() + 1 : 9) : 10
     const gate = bestGate ? gateName(lang, bestGate.gate) : ''
+    const liveSummary = live
+      ? [
+          live.parking ? `${t.liveParking} ${fmtNum(lang, live.parking.sum)}${t.carUnit}` : '',
+          live.people ? `${t.livePeople} ${translatePeopleLevel(lang, live.people.level)}` : '',
+        ]
+          .filter(Boolean)
+          .join(', ')
+      : ''
+
     if (view === 'home') {
       return {
-        ko: `${t.brand}입니다. 모두의 올림픽 공원, 안내는 한곳에서. 공원 안내보기 버튼을 눌러 혼잡 예보, 공연 일정, 화장실과 응급시설 길찾기를 이용할 수 있습니다.`,
-        en: `Welcome to ${t.brand}. Olympic Park for Everyone, every guide in one place. Press Explore Park Guide for crowd forecast, concert schedule, and accessible facility navigation.`,
-        ja: `${t.brand}です。みんなのオリンピック公園、案内をひとつの場所で。公園案内を見るボタンを押すと混雑予報や施設案内をご利用いただけます。`,
-        zh: `欢迎使用${t.brand}。奥林匹克公园一站式指引。点击查看公园指南即可使用拥挤预报、演出日历和无障碍设施导航。`,
+        ko: `${t.brand}입니다. 모두의 올림픽 공원, 안내는 한곳에서. 위쪽 버튼으로 한국어, 영어, 일본어, 중국어 언어 전환과 글자 크기 4단계 조절, 음성 안내를 설정할 수 있습니다. 공원 안내보기 버튼을 누르면 혼잡 예보, 공연 일정, 화장실과 응급시설 보행로 길찾기를 이용할 수 있습니다.`,
+        en: `Welcome to ${t.brand}. Olympic Park for Everyone, every guide in one place. Use top controls for four languages, four text sizes, or voice guidance, then press Explore Park Guide for crowd forecast, concert calendar, and step-free facility navigation.`,
+        ja: `${t.brand}です。みんなのオリンピック公園、案内をひとつの場所で。上部のボタンで4言語切替、文字サイズ4段階調整、音声案内を設定できます。公園案内を見るボタンから混雑予報やバリアフリー施設案内をご利用いただけます。`,
+        zh: `欢迎使用${t.brand}。奥林匹克公园一站式指引。顶部按钮支持四国语言切换、四档字号调节与语音导览，点击查看公园指南即可使用拥挤预报、演出日历及无障碍设施步行导航。`,
       }[lang]
     }
     if (view === 'menu') {
       return {
-        ko: `${t.brand} 안내 선택 화면입니다. 혼잡 예보, 공연일정달력, 편의 및 응급시설 길찾기를 선택할 수 있으며, 응급 신고는 119로 바로 연결됩니다.`,
-        en: `${t.brand} main menu. Choose Crowd Forecast, Concert Calendar, or Facilities and First Aid directions. Emergency call 119 is available below.`,
-        ja: `${t.brand}案内メニューです。混雑予報、公演カレンダー、施設・応急案内を選べます。緊急時は119へ発信できます。`,
-        zh: `${t.brand}主菜单。可选择拥挤预报、演出日历或便利与急救设施导航，页面底部提供119紧急直拨。`,
+        ko: `${t.brand} 안내 메뉴입니다. ${liveSummary ? `현재 공원 상황은 ${liveSummary}입니다. ` : ''}혼잡 예보, 공연일정달력, 편의 및 응급시설 길찾기 중 원하는 안내를 선택할 수 있으며, 아래쪽 버튼으로 응급 119나 공원 안내센터에 바로 전화할 수 있습니다.`,
+        en: `${t.brand} main menu. ${liveSummary ? `Live park status: ${liveSummary}. ` : ''}Choose Crowd Forecast, Concert Calendar, or Facilities and First Aid walking directions, or use quick emergency dial 119 below.`,
+        ja: `${t.brand}案内メニューです。${liveSummary ? `現在の状況は${liveSummary}です。` : ''}混雑予報、公演カレンダー、施設・応急案内から選べ、下部から119番や案内センターへ発信できます。`,
+        zh: `${t.brand}主菜单。${liveSummary ? `当前公园实时情况：${liveSummary}。` : ''}可选择拥挤预报、演出日历或便利与急救设施导航，底部支持一键拨打119与公园咨询中心。`,
       }[lang]
     }
     if (view === 'forecast') {
+      const selCars = values.length ? values[activeHour] : 0
+      const selLv = site ? levelLabel(lang, levelOf(site, selCars)) : ''
+      const dateTxt = formatDateLabel(lang, date)
+      const peakRng = formatHourRange(lang, pkStart, pkEnd)
       return {
-        ko: `혼잡 예보 화면입니다. 가장 붐비는 시간은 ${pkHour}시이며, 추천 출입문은 ${gate}입니다.`,
-        en: `Crowd forecast. Peak hour is around ${pkHour} o'clock, and the recommended gate is ${gate}.`,
-        ja: `混雑予報画面です。最も混雑する時間は${pkHour}時で、おすすめゲートは${gate}です。`,
-        zh: `拥挤预报页面。高峰时段约为${pkHour}点，推荐入口为${gate}。`,
+        ko: `혼잡 예보 화면입니다. ${dateTxt} 기준 가장 붐비는 시간은 ${peakRng}이며, 한산한 시간은 ${formatHour(lang, quiet)}입니다. 선택한 ${formatHour(lang, activeHour)} 예상 주차는 약 ${fmtNum(lang, selCars)}대 ${selLv} 수준이고 추천 출입문은 ${gate}입니다.${dayOffset === 0 && liveSummary ? ` 현재 실시간 현황은 ${liveSummary}입니다.` : ''}`,
+        en: `Crowd forecast for ${dateTxt}. Busiest window is ${peakRng}, quietest hour is ${formatHour(lang, quiet)}. At ${formatHour(lang, activeHour)}, expected parking is ${fmtNum(lang, selCars)} cars (${selLv}) and recommended gate is ${gate}.${dayOffset === 0 && liveSummary ? ` Live status: ${liveSummary}.` : ''}`,
+        ja: `${dateTxt}の混雑予報画面です。最も混雑する時間は${peakRng}、空いている時間は${formatHour(lang, quiet)}です。${formatHour(lang, activeHour)}の予想駐車は${fmtNum(lang, selCars)}台（${selLv}）、おすすめゲートは${gate}です。`,
+        zh: `${dateTxt}拥挤预报。最高峰时段为${peakRng}，较空闲时段为${formatHour(lang, quiet)}。${formatHour(lang, activeHour)}预计停车约${fmtNum(lang, selCars)}辆（${selLv}），推荐入口为${gate}。`,
       }[lang]
     }
     if (view === 'shows') {
       if (selectedShow) {
+        const e = selectedShow.event
+        const place = translatePlace(lang, e.place)
         return {
-          ko: `${selectedShow.event.title}. 장소는 ${selectedShow.event.place}입니다.`,
-          en: `${selectedShow.event.title} at ${selectedShow.event.place}.`,
-          ja: `${selectedShow.event.title}。会場は${selectedShow.event.place}です。`,
-          zh: `${selectedShow.event.title}，地点为${selectedShow.event.place}。`,
+          ko: `${e.title}. 장소는 ${place}, 기간은 ${e.begin}부터 ${e.end}까지입니다.${e.time ? ` 공연 시각 ${e.time}.` : ''}${e.runtime ? ` 관람 시간 ${e.runtime}.` : ''}`,
+          en: `${e.title} at ${place}, from ${e.begin} to ${e.end}.${e.time ? ` Time: ${e.time}.` : ''}${e.runtime ? ` Runtime: ${e.runtime}.` : ''}`,
+          ja: `${e.title}。会場は${place}、期間は${e.begin}から${e.end}までです。`,
+          zh: `${e.title}，地点为${place}，日期为${e.begin}至${e.end}。`,
         }[lang]
       }
       const cnt = live?.events?.length ?? 0
       return {
-        ko: `공연 일정 화면입니다. 예정된 공연 ${cnt}건이 있으며, 공연을 누르면 공식 포스터와 상세 정보를 볼 수 있습니다.`,
-        en: `Concert schedule with ${cnt} upcoming events. Select any event to view its poster and details.`,
-        ja: `公演スケジュール画面です。${cnt}件の公演があり、選択すると公式ポスターを表示します。`,
-        zh: `演出日历页面，共有${cnt}场演出，点击任意演出可查看官方海报和详情。`,
+        ko: `공연 일정 달력 화면입니다. 예정된 공연 ${cnt}건이 있으며, 달력이나 목록에서 공연을 누르면 공식 포스터, 관람 시간, 티켓 가격, 혼잡 예보 연결을 확인할 수 있습니다.`,
+        en: `Concert calendar with ${cnt} upcoming events. Select any concert to inspect its official poster, runtime, ticket pricing, and crowd forecast.`,
+        ja: `公演カレンダー画面です。${cnt}件の公演があり、選択すると公式ポスターや開演時刻、混雑予報へのリンクを表示します。`,
+        zh: `演出日历页面，共有${cnt}场演出，点击任意演出可查看官方海报、演出时间、票价及当天拥挤预报。`,
       }[lang]
     }
     if (view === 'care') {
       return {
-        ko: `공원 시설 길찾기 화면입니다. 화장실, 수유실, 휠체어 대여, 응급시설을 선택하고 보행로 길안내를 받을 수 있습니다.`,
-        en: `Park facility navigation. Choose restrooms, nursing rooms, wheelchairs, or medical aid for walking directions.`,
-        ja: `施設案内画面です。トイレ、授乳室、車いす貸出、医務室を選んで道案内を利用できます。`,
-        zh: `公园设施导航页面。可选择卫生间、母婴室、轮椅租借或医务室进行步行导航。`,
+        ko: `공원 편의 및 응급시설 보행로 길찾기 화면입니다. 화장실, 수유실, 휠체어 무상대여, 의무실 카테고리를 누르면 공원 전체 지도에 위치가 표시됩니다. 계단 피하기를 켜고 길안내 시작을 누르면 내 위치부터 경유지와 회전 방향을 음성으로 안내해 드립니다.`,
+        en: `Park facilities and accessibility navigation. Select categories to view all restrooms, nursing rooms, wheelchair rentals, or medical stations across the park map. Enable Avoid stairs and press Start guidance for turn-by-turn spoken directions.`,
+        ja: `公園施設とバリアフリー案内画面です。カテゴリを選ぶと公園全体の地図に位置を表示します。階段を避けるをオンにして案内開始を押すと音声でルート案内します。`,
+        zh: `公园便利与急救设施导航页面。选择分类即可在全园地图查看卫生间、母婴室、轮椅租借及医务室。开启避开台阶并点击开始导航即可收听全程语音步行指引。`,
       }[lang]
     }
     return {
-      ko: `데이터 출처와 최근 ${site?.validation?.days ?? 247}일 실측 검증 결과 화면입니다.`,
-      en: `Data sources and historical forecast validation over ${site?.validation?.days ?? 247} days.`,
-      ja: `データ出典と過去${site?.validation?.days ?? 247}日間の検証結果です。`,
-      zh: `数据来源及过去${site?.validation?.days ?? 247}天预测验证结果。`,
+      ko: `공공데이터 출처와 최근 ${site?.validation?.days ?? 247}일 실측 검증 결과 화면입니다. 2025년 입출차 241만 건과 9종 공공데이터 검증에서 혼잡 등급 플러스마이너스 1단계 정확도 93.4%를 달성했습니다.`,
+      en: `Data sources and historical forecast validation over ${site?.validation?.days ?? 247} days, achieving 93.4 percent accuracy within one congestion level across 2.41 million parking records.`,
+      ja: `公共データ出典と過去${site?.validation?.days ?? 247}日間の検証結果です。混雑ランク±1段階以内の一致率93.4%を達成しています。`,
+      zh: `公共数据来源及过去${site?.validation?.days ?? 247}天实测验证页面，拥挤等级误差±1级以内准确率达93.4%。`,
     }[lang]
   }
+
+  const prevForecastVoiceKeyRef = useRef('')
+  useEffect(() => {
+    if (!voiceEnabled || view !== 'forecast' || !site || !bestGate || !values.length) {
+      prevForecastVoiceKeyRef.current = ''
+      return
+    }
+    const key = `${dayOffset}:${activeHour}:${venueId}:${lang}`
+    if (!prevForecastVoiceKeyRef.current) {
+      prevForecastVoiceKeyRef.current = key
+      return
+    }
+    if (key === prevForecastVoiceKeyRef.current) return
+    prevForecastVoiceKeyRef.current = key
+    const selCars = values[activeHour]
+    const selLv = levelLabel(lang, levelOf(site, selCars))
+    const gate = gateName(lang, bestGate.gate)
+    speakNow({
+      ko: `${formatDateLabel(lang, date)} ${formatHour(lang, activeHour)}, 예상 주차 약 ${fmtNum(lang, selCars)}대 ${selLv}, 추천 출입문은 ${gate}입니다.`,
+      en: `${formatDateLabel(lang, date)} ${formatHour(lang, activeHour)}, expected ${fmtNum(lang, selCars)} cars (${selLv}), recommended gate ${gate}.`,
+      ja: `${formatDateLabel(lang, date)} ${formatHour(lang, activeHour)}、予想${fmtNum(lang, selCars)}台（${selLv}）、おすすめゲートは${gate}です。`,
+      zh: `${formatDateLabel(lang, date)} ${formatHour(lang, activeHour)}，预计${fmtNum(lang, selCars)}辆（${selLv}），推荐入口${gate}。`,
+    }[lang])
+  }, [voiceEnabled, view, dayOffset, activeHour, venueId, lang, site, bestGate, values, date])
 
   const toggleVoice = () => {
     const next = !voiceEnabled
@@ -496,6 +538,7 @@ export default function App() {
             {view === 'forecast' && (
               <>
                 <ForecastSummary
+                  site={site}
                   date={date}
                   dayOffset={dayOffset}
                   values={values}
@@ -505,6 +548,7 @@ export default function App() {
                   gate={bestGate}
                   live={live}
                   events={dayEvents}
+                  onSpeak={speakNow}
                 />
 
                 <div className="mt-4 grid items-start gap-4 lg:grid-cols-[1.38fr_1fr]">
@@ -565,7 +609,13 @@ export default function App() {
                     onSelectEvent={(event, dateIso) => {
                       setSelectedShow(event ? { event, dateIso } : null)
                       if (voiceEnabled && event) {
-                        speakNow(`${event.title}. ${event.place}`)
+                        const place = translatePlace(lang, event.place)
+                        speakNow({
+                          ko: `${event.title}. 장소 ${place}, 기간 ${event.begin}부터 ${event.end}까지.${event.time ? ` 공연 시각 ${event.time}.` : ''}${event.runtime ? ` 관람 시간 ${event.runtime}.` : ''}`,
+                          en: `${event.title} at ${place}, ${event.begin} to ${event.end}.${event.time ? ` Time: ${event.time}.` : ''}${event.runtime ? ` Runtime: ${event.runtime}.` : ''}`,
+                          ja: `${event.title}。会場${place}、${event.begin}から${event.end}まで。`,
+                          zh: `${event.title}，地点${place}，${event.begin}至${event.end}。`,
+                        }[lang])
                       }
                     }}
                     onPick={(n) => {
@@ -583,6 +633,7 @@ export default function App() {
                     event={selectedShow.event}
                     dateIso={selectedShow.dateIso}
                     now={now}
+                    onSpeak={speakNow}
                     onGoForecast={(n) => {
                       setDayOffset(n)
                       setHour(null)
