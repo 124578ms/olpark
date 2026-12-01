@@ -11,15 +11,15 @@ import { SIM_COPY } from '../lib/simulationCopy'
 import { MAP_VIEW_COPY } from '../lib/mapViewCopy'
 import type { DeviceHeading, Facing } from '../lib/deviceHeading'
 import { normalizeHeading } from '../lib/geo'
-import { FACILITY_CAT_META } from '../lib/facilities'
+import { FACILITY_CAT_META, type FacilityCategory } from '../lib/facilities'
 import { landmarkName, type MappedFacility } from '../lib/mappedFacilities'
 import { insidePark, type ParkData } from '../lib/parkData'
 import type { ParkRoute } from '../lib/parkRouting'
 import type { GateLoad } from '../lib/model'
 
 type Props = { data: ParkData; facilities: MappedFacility[]; selectedFacilityId: string | null; onSelectFacility: (id: string) => void; userLoc: UserLocation | null; route: ParkRoute | null; following: boolean; isDemoLoc: boolean; onStopNavigation?: () => void; simulationPlaying?: boolean; virtualControls?: ReactNode; facing: Facing | null; compass: DeviceHeading } & (
-  | { mode: 'gates'; best: GateLoad; highlightVenue: string | null }
-  | { mode: 'care'; best?: never; highlightVenue?: never }
+  | { mode: 'gates'; best: GateLoad; highlightVenue: string | null; viewMode?: never; overviewNonce?: never; activeCategory?: never }
+  | { mode: 'care'; viewMode?: 'overview' | 'single'; overviewNonce?: number; activeCategory?: FacilityCategory; best?: never; highlightVenue?: never }
 )
 const COPY = {
   ko: { title: '올림픽공원 지도', zoomIn: '지도 확대', zoomOut: '지도 축소', all: '전체', fit: '공원 전체 보기', target: '선택한 목적지로 이동', location: '내 위치로 이동', expand: '지도 크게 보기', close: '지도 닫기', hint: '두 손가락으로 확대 · 밀어서 이동', north: '북', region: '확대 가능한 올림픽공원 지도', recommendation: '추천', locationLabel: '내 위치', demo: '체험 위치' },
@@ -42,7 +42,7 @@ function label(text: string, className: string) {
 }
 
 function MapSurface({ expanded = false, onExpand, mapStyle, onMapStyle, ...props }: Props & { expanded?: boolean; onExpand?: () => void; mapStyle: 'street' | 'park'; onMapStyle: (style: 'street' | 'park') => void }) {
-  const { data, facilities, selectedFacilityId, onSelectFacility, userLoc, route, mode, best, highlightVenue, following, isDemoLoc, facing, compass } = props
+  const { data, facilities, selectedFacilityId, onSelectFacility, userLoc, route, mode, best, highlightVenue, viewMode, overviewNonce, activeCategory, following, isDemoLoc, facing, compass } = props
   const { lang } = useLang()
   const copy = COPY[lang]
   const view = MAP_VIEW_COPY[lang]
@@ -153,15 +153,16 @@ function MapSurface({ expanded = false, onExpand, mapStyle, onMapStyle, ...props
     if (!map || mode !== 'care') return
     const group = L.layerGroup().addTo(map)
     for (const facility of facilities) {
-      const active = facility.id === selectedFacilityId
-      const icon = L.divIcon({ className: `park-facility-marker ${active ? 'is-selected' : ''}`, iconSize: [44, 44], iconAnchor: [22, 22], html: `<span class="park-facility-dot" style="--pin-color:${active ? '#1b6b4b' : FACILITY_CAT_META[facility.primary].color}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PIN_SVG[facility.primary]}</svg></span>` })
+      const pinCat = activeCategory ?? facility.primary
+      const active = viewMode !== 'overview' && facility.id === selectedFacilityId
+      const icon = L.divIcon({ className: `park-facility-marker ${active ? 'is-selected' : ''}`, iconSize: [44, 44], iconAnchor: [22, 22], html: `<span class="park-facility-dot" style="--pin-color:${active ? '#1b6b4b' : FACILITY_CAT_META[pinCat].color}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PIN_SVG[pinCat]}</svg></span>` })
       const marker = L.marker([facility.lat, facility.lng], { icon, title: facility.text[lang].name, alt: facility.text[lang].name, keyboard: true, zIndexOffset: active ? 1000 : 100 }).addTo(group)
       marker.bindTooltip(label(facility.text[lang].name, 'park-pin-label'), { permanent: active, direction: 'top', offset: [0, -17], className: 'park-pin-tooltip' })
       marker.on('click', () => onSelectFacility(facility.id))
       marker.getElement()?.setAttribute('aria-pressed', String(active))
     }
     return () => { group.remove() }
-  }, [map, facilities, selectedFacilityId, mode, lang, onSelectFacility])
+  }, [map, facilities, selectedFacilityId, mode, viewMode, activeCategory, lang, onSelectFacility])
 
   useEffect(() => {
     if (!map || mode !== 'gates' || !best) return
@@ -251,11 +252,22 @@ function MapSurface({ expanded = false, onExpand, mapStyle, onMapStyle, ...props
     } else map.panTo([userLoc.lat, userLoc.lng], { animate: false })
   }, [map, userLoc, follow, data])
   useEffect(() => {
+    if (mode !== 'care' || viewMode !== 'overview') return
+    setFollow(false)
+  }, [mode, viewMode, overviewNonce])
+  useEffect(() => {
     if (!map) return
-    if (following) return
-    const target = mode === 'care' ? selected : venue
-    if (target) map.setView([target.lat, target.lng], 17, { animate: false })
-  }, [map, selected?.id, selected?.lat, selected?.lng, venue?.id, venue?.lat, venue?.lng, mode, following])
+    if (following || follow) return
+    if (mode === 'care') {
+      if (viewMode === 'overview') {
+        map.fitBounds(data.boundary, { padding: [16, 16], animate: false })
+        return
+      }
+      if (selected) map.setView([selected.lat, selected.lng], 17, { animate: false })
+      return
+    }
+    if (venue) map.setView([venue.lat, venue.lng], 17, { animate: false })
+  }, [map, data.boundary, selected?.id, selected?.lat, selected?.lng, venue?.id, venue?.lat, venue?.lng, mode, viewMode, overviewNonce, following, follow])
 
   const button = 'inline-flex h-11 min-w-11 shrink-0 items-center justify-center rounded-[8px] text-ink hover:bg-sunk disabled:text-ink-3'
   const roadviewPoint = userLoc && insidePark(data, userLoc) ? userLoc : selected ?? venue ?? { lat: 37.5192, lng: 127.1225 }

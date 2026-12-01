@@ -5,6 +5,7 @@ import { Forecast, ForecastSummary } from './components/Forecast'
 import { Gates } from './components/Gates'
 import { FacilityFinder } from './components/FacilityFinder'
 import { ShowImpact } from './components/ShowImpact'
+import { ShowPosterCard } from './components/ShowPosterCard'
 import { ShowSchedule } from './components/ShowSchedule'
 import { GuideMenuScreen } from './components/GuideMenuScreen'
 import { StartScreen } from './components/StartScreen'
@@ -28,6 +29,7 @@ import {
   rainHoursOn,
   typicalShowPlan,
   type Live,
+  type ParkEvent,
 } from './lib/live'
 import {
   RANGE_DAYS,
@@ -85,6 +87,7 @@ export default function App() {
   const [useLiveCal, setUseLiveCal] = useState(true)
   const [venueId, setVenueId] = useState<VenueId>('all')
   const [careFilter, setCareFilter] = useState<FacilityFilter>('all')
+  const [selectedShow, setSelectedShow] = useState<{ event: ParkEvent; dateIso?: string } | null>(null)
 
   // 단계별 글자 크기 DOM & localStorage 동기화
   useEffect(() => {
@@ -207,6 +210,7 @@ export default function App() {
   const bestGate = useMemo(() => (loads.length ? recommendGateForVenue(loads, venueId) : null), [loads, venueId])
 
   const navigate = (next: AppView) => {
+    if (next !== 'shows') setSelectedShow(null)
     if (typeof window !== 'undefined') {
       const hash = next === 'home' ? '' : `#${next}`
       if (window.location.hash !== hash) {
@@ -416,6 +420,8 @@ export default function App() {
                     events={live.events}
                     holidays={live.holidays ?? null}
                     now={now}
+                    selectedEventUrl={selectedShow?.event.url ?? null}
+                    onSelectEvent={(event, dateIso) => setSelectedShow(event ? { event, dateIso } : null)}
                     onPick={(n) => {
                       setDayOffset(n)
                       setHour(null)
@@ -426,7 +432,22 @@ export default function App() {
                 ) : (
                   <div />
                 )}
-                <ShowImpact site={site} />
+                {selectedShow ? (
+                  <ShowPosterCard
+                    event={selectedShow.event}
+                    dateIso={selectedShow.dateIso}
+                    now={now}
+                    onGoForecast={(n) => {
+                      setDayOffset(n)
+                      setHour(null)
+                      setWithShow(null)
+                      enterView('forecast')
+                    }}
+                    onClose={() => setSelectedShow(null)}
+                  />
+                ) : (
+                  <ShowImpact site={site} />
+                )}
               </div>
             )}
 

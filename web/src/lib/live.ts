@@ -10,6 +10,10 @@ export type ParkEvent = {
   end: string
   time: string
   url: string
+  poster?: string | null
+  price?: string
+  runtime?: string
+  age?: string
   /** 날짜별 시작 시각 'HH:MM' (시간 글에서 읽음) */
   starts?: Record<string, string[]>
 }

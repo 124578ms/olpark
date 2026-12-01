@@ -142,6 +142,7 @@ def seoul(key):
 
 EVENTS_URL = "https://www.ksponco.or.kr/olympicpark/eventInfo/eventInfoListAjax.es"
 EVENT_VIEW = "https://www.ksponco.or.kr/olympicpark/eventInfo/eventInfoView.es?mid=a20301010100&evtSeq="
+EVENT_POSTER = "https://www.ksponco.or.kr/olympicpark/attachFiles/eventInfo/"
 
 
 def events(now):
@@ -166,6 +167,7 @@ def events(now):
             if seq in seen or not it.get("beginDt") or (it.get("endDt") or "") < now.strftime("%Y-%m-%d"):
                 continue
             seen.add(seq)
+            fn = (it.get("fileNm") or "").strip()
             out.append(
                 {
                     "title": " ".join((it.get("title") or "").split()),
@@ -174,6 +176,10 @@ def events(now):
                     "end": it.get("endDt") or it["beginDt"],
                     "time": " ".join((it.get("tm") or "").split()),
                     "url": EVENT_VIEW + str(seq),
+                    "poster": (EVENT_POSTER + fn) if fn else None,
+                    "price": " ".join((it.get("tktPrc") or "").split()),
+                    "runtime": " ".join((it.get("ndTm") or "").split()),
+                    "age": " ".join((it.get("seeAge") or "").split()),
                     # 시간 글에서 읽은 날짜별 시작 시각 (못 읽으면 빈 값)
                     "starts": parse_starts(it.get("tm") or "", it["beginDt"], it.get("endDt") or it["beginDt"]),
                 }

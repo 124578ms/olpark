@@ -112,11 +112,15 @@ export function ShowSchedule({
   holidays,
   now,
   onPick,
+  selectedEventUrl,
+  onSelectEvent,
 }: {
   events: ParkEvent[]
   holidays: { date: string; name: string }[] | null
   now: Date
   onPick: (offset: number) => void
+  selectedEventUrl?: string | null
+  onSelectEvent?: (ev: ParkEvent | null, dateIso?: string) => void
 }) {
   const { lang } = useLang()
   const t = T[lang]
@@ -156,6 +160,7 @@ export function ShowSchedule({
   const selectMonth = (ym: string) => {
     setActiveMonth(ym)
     setSelectedDay(firstShowInMonth(events, ym, today))
+    onSelectEvent?.(null)
   }
 
   const [curY, curM] = effectiveMonth.split('-').map(Number)
@@ -217,56 +222,58 @@ export function ShowSchedule({
               const badge = scaleBadge(lang, scale)
               const offset = Math.round((nxt.d.getTime() - todayInfo.d.getTime()) / 86400000)
               const inRange = next <= last
-              const body = (
-                <>
-                  <span className="flex w-[98px] shrink-0 flex-col whitespace-nowrap sm:w-[126px]">
-                    <span className="num text-[14px] font-bold text-ink">
-                      {e.begin === e.end ? (
-                        <>
-                          {b.text} <span className="font-normal text-ink-3">({b.wd})</span>
-                        </>
-                      ) : (
-                        <>
-                          {ongoing ? '~' : `${b.text}–`}
-                          {en.text}
-                        </>
-                      )}
-                    </span>
-                    <span className="text-[11.5px] text-ink-3">
-                      {ongoing ? t.nextDayLabel(nxt.text, nxt.wd) : e.begin === e.end ? t.oneDay : `${b.wd}–${en.wd}`}
-                    </span>
-                  </span>
-                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="truncate text-[14px] font-semibold text-ink">{e.title}</span>
-                    <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-[12px] text-ink-2">
-                      <span className="shrink-0">{translatePlace(lang, e.place)}</span>
-                      {badge && (
-                        <span className={`shrink-0 rounded px-1.5 py-px text-[11px] font-medium ${EVENT_PILL_STYLE[scale]}`}>
-                          {badge}
-                        </span>
-                      )}
-                      <span className="truncate text-ink-3">{timesText(lang, e, today)}</span>
-                    </span>
-                  </span>
-                  {inRange && (
-                    <span className="hidden shrink-0 self-center text-[12.5px] font-semibold text-[#1b6b4b] sm:inline" aria-hidden>
-                      {t.goForecast}
-                    </span>
-                  )}
-                </>
-              )
               return (
-                <li key={e.url} className="flex items-center gap-2 border-t border-line first:border-t-0">
-                  {inRange ? (
+                <li
+                  key={e.url}
+                  className={`flex items-center gap-2 border-t border-line first:border-t-0 ${
+                    selectedEventUrl === e.url ? 'bg-[#e8f5ee]/45' : ''
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => onSelectEvent?.(e, next)}
+                    className="-ml-2 flex min-w-0 flex-1 items-start gap-3 rounded-[10px] px-2 py-2.5 text-left transition-colors hover:bg-[#f2f4f6]"
+                  >
+                    <>
+                      <span className="flex w-[98px] shrink-0 flex-col whitespace-nowrap sm:w-[126px]">
+                        <span className="num text-[14px] font-bold text-ink">
+                          {e.begin === e.end ? (
+                            <>
+                              {b.text} <span className="font-normal text-ink-3">({b.wd})</span>
+                            </>
+                          ) : (
+                            <>
+                              {ongoing ? '~' : `${b.text}–`}
+                              {en.text}
+                            </>
+                          )}
+                        </span>
+                        <span className="text-[11.5px] text-ink-3">
+                          {ongoing ? t.nextDayLabel(nxt.text, nxt.wd) : e.begin === e.end ? t.oneDay : `${b.wd}–${en.wd}`}
+                        </span>
+                      </span>
+                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span className="truncate text-[14px] font-semibold text-ink">{e.title}</span>
+                        <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-[12px] text-ink-2">
+                          <span className="shrink-0">{translatePlace(lang, e.place)}</span>
+                          {badge && (
+                            <span className={`shrink-0 rounded px-1.5 py-px text-[11px] font-medium ${EVENT_PILL_STYLE[scale]}`}>
+                              {badge}
+                            </span>
+                          )}
+                          <span className="truncate text-ink-3">{timesText(lang, e, today)}</span>
+                        </span>
+                      </span>
+                    </>
+                  </button>
+                  {inRange && (
                     <button
                       type="button"
                       onClick={() => onPick(offset)}
-                      className="-ml-2 flex min-w-0 flex-1 items-start gap-3 rounded-[10px] px-2 py-2.5 text-left transition-colors hover:bg-[#f2f4f6]"
+                      className="hidden shrink-0 rounded-[7px] px-2 py-1 text-[12px] font-semibold text-[#1b6b4b] transition-colors hover:bg-[#e8f5ee] sm:inline-flex"
                     >
-                      {body}
+                      {t.goForecast}
                     </button>
-                  ) : (
-                    <div className="flex min-w-0 flex-1 items-start gap-3 py-2.5">{body}</div>
                   )}
                   <a
                     href={e.url}
@@ -362,7 +369,10 @@ export function ShowSchedule({
                 <button
                   key={iso}
                   type="button"
-                  onClick={() => setSelectedDay(iso)}
+                  onClick={() => {
+                    setSelectedDay(iso)
+                    onSelectEvent?.(dayEvs[0] ?? null, iso)
+                  }}
                   aria-pressed={isSelected}
                   aria-label={`${curM}/${dayNum}${holName ? ` ${holName}` : ''}${dayEvs.length ? `, ${t.calShowsCount(dayEvs.length)}` : ''}`}
                   className={`relative flex min-h-[48px] flex-col items-start border-b border-line p-1.5 text-left transition-colors sm:min-h-[76px] sm:p-2 ${
@@ -466,26 +476,38 @@ export function ShowSchedule({
                   const timeLabel = dayTimes?.length
                     ? `${dayTimes.map((x) => formatTimeHM(lang, x)).join(', ')}${t.calStartSuffix}`
                     : ev.time
+                  const activeEv = selectedEventUrl === ev.url
                   return (
                     <li
                       key={ev.url}
-                      className="flex items-center justify-between gap-3 rounded-[10px] border border-line bg-white px-3 py-2"
+                      className={`flex items-center justify-between gap-2 rounded-[10px] border px-2.5 py-1.5 transition-colors ${
+                        activeEv
+                          ? 'border-[#1b6b4b] bg-[#e8f5ee]/40 ring-1 ring-[#1b6b4b]'
+                          : 'border-line bg-white hover:border-[#1b6b4b]/40'
+                      }`}
                     >
-                      <div
-                        className="min-w-0 flex-1 border-l-[3px] pl-2.5"
-                        style={{ borderColor: sc === 'large' ? '#1b6b4b' : sc === 'mid' ? '#3182f6' : '#8b5cf6' }}
+                      <button
+                        type="button"
+                        onClick={() => onSelectEvent?.(ev, selectedDay)}
+                        aria-pressed={activeEv}
+                        className="flex min-w-0 flex-1 items-center rounded-[7px] px-0.5 py-0.5 text-left"
                       >
-                        <p className="truncate text-[13.5px] font-semibold text-ink">{ev.title}</p>
-                        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11.5px] text-ink-2">
-                          <span>{translatePlace(lang, ev.place)}</span>
-                          {badge && (
-                            <span className={`rounded px-1.5 py-px text-[10.5px] font-medium ${EVENT_PILL_STYLE[sc]}`}>
-                              {badge}
-                            </span>
-                          )}
-                          {timeLabel && <span className="text-ink-3">{timeLabel}</span>}
-                        </p>
-                      </div>
+                        <div
+                          className="min-w-0 flex-1 border-l-[3px] pl-2.5"
+                          style={{ borderColor: sc === 'large' ? '#1b6b4b' : sc === 'mid' ? '#3182f6' : '#8b5cf6' }}
+                        >
+                          <p className="truncate text-[13.5px] font-semibold text-ink">{ev.title}</p>
+                          <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11.5px] text-ink-2">
+                            <span>{translatePlace(lang, ev.place)}</span>
+                            {badge && (
+                              <span className={`rounded px-1.5 py-px text-[10.5px] font-medium ${EVENT_PILL_STYLE[sc]}`}>
+                                {badge}
+                              </span>
+                            )}
+                            {timeLabel && <span className="text-ink-3">{timeLabel}</span>}
+                          </p>
+                        </div>
+                      </button>
                       <a
                         href={ev.url}
                         target="_blank"

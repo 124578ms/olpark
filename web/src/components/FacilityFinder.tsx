@@ -37,6 +37,8 @@ export function FacilityFinder({ careFilter, onFilter, userLoc, watching, locErr
   const filterLabels: Record<FacilityFilter, string> = { all: t.facAll, restroom: t.facRestroom, nursing: t.facNursing, wheelchair: t.facWheelchair, emergency: t.facEmergency }
   const filterGroupLabel = { ko: '시설 종류', en: 'Facility categories', ja: '施設の種類', zh: '设施类型' }[lang]
   const [selectedFacId, setSelectedFacId] = useState<string>('info-peace')
+  const [mapFocusMode, setMapFocusMode] = useState<'overview' | 'single'>('overview')
+  const [overviewNonce, setOverviewNonce] = useState(0)
   const [routeProfile, setRouteProfile] = useState<RouteProfile>('walk')
   const [navigating, setNavigating] = useState(false)
   const { data: park, error: mapError, retry: retryMap } = useParkData()
@@ -105,8 +107,15 @@ export function FacilityFinder({ careFilter, onFilter, userLoc, watching, locErr
     }
   }, [sortedFacilities, selectedFacId])
 
+  const chooseFacility = (id: string) => {
+    setSelectedFacId(id)
+    setMapFocusMode('single')
+  }
+
   const selectFilter = (next: FacilityFilter) => {
     onFilter(next)
+    setMapFocusMode('overview')
+    setOverviewNonce((n) => n + 1)
     const list = next === 'all' ? allFacilities : allFacilities.filter((facility) => facility.categories.includes(next))
     if (planner) {
       const nearest = [...list].sort(
@@ -131,6 +140,7 @@ export function FacilityFinder({ careFilter, onFilter, userLoc, watching, locErr
       setNavigating(false)
       onToggleLocation()
     } else {
+      setMapFocusMode('single')
       setNavigating(true)
       if (!watching) onToggleLocation()
     }
@@ -141,7 +151,7 @@ export function FacilityFinder({ careFilter, onFilter, userLoc, watching, locErr
       {selectedFac && (
         <label className="mb-3 block text-[13px] font-semibold text-ink-2">
           {t.mapDestinationLabel}
-          <select aria-label={t.mapDestinationLabel} value={selectedFac.id} onChange={(event) => setSelectedFacId(event.target.value)} className="mt-1.5 block min-h-12 w-full rounded-[10px] border border-line-strong bg-white px-3 text-[15px] font-semibold text-ink">
+          <select aria-label={t.mapDestinationLabel} value={selectedFac.id} onChange={(event) => chooseFacility(event.target.value)} className="mt-1.5 block min-h-12 w-full rounded-[10px] border border-line-strong bg-white px-3 text-[15px] font-semibold text-ink">
             {sortedFacilities.map((facility) => <option key={facility.id} value={facility.id}>{facility.text[lang].name}</option>)}
           </select>
         </label>
@@ -160,9 +170,12 @@ export function FacilityFinder({ careFilter, onFilter, userLoc, watching, locErr
       {park ? <Suspense fallback={<p role="status" className="py-16 text-center text-[14px] text-ink-2">{t.mapLoading}</p>}><GeographicParkMap
         data={park}
         mode="care"
+        viewMode={mapFocusMode}
+        overviewNonce={overviewNonce}
+        activeCategory={careFilter !== 'all' ? careFilter : undefined}
         facilities={filteredFacilities}
         selectedFacilityId={selectedFac?.id ?? null}
-        onSelectFacility={setSelectedFacId}
+        onSelectFacility={chooseFacility}
         route={activeRoute}
         userLoc={effectiveLoc}
         isDemoLoc={isDemoLoc}
@@ -317,7 +330,7 @@ export function FacilityFinder({ careFilter, onFilter, userLoc, watching, locErr
               <li key={f.id} className="border-t border-line first:border-t-0">
                 <button
                   type="button"
-                  onClick={() => setSelectedFacId(f.id)}
+                  onClick={() => chooseFacility(f.id)}
                   aria-pressed={active}
                   className={`flex min-h-12 w-full items-center justify-between gap-2 rounded-[8px] px-2 py-2 text-left transition-colors ${
                     active ? 'bg-[#f2f4f6] font-semibold text-ink' : 'text-ink-2 hover:bg-[#fafbfc]'
