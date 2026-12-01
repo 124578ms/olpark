@@ -7,9 +7,6 @@ import { mappedFacilities } from '../lib/mappedFacilities'
 import { insidePark, useParkData } from '../lib/parkData'
 import { PARK_COPY } from '../lib/parkCopy'
 import { createRoutePlanner, type ParkRoute, type RouteProfile } from '../lib/parkRouting'
-import { useVirtualWalk, type VirtualOrigin } from '../lib/useVirtualWalk'
-import { SIM_COPY } from '../lib/simulationCopy'
-import { VirtualWalkPanel } from './VirtualWalkPanel'
 import { useDeviceHeading, type Facing } from '../lib/deviceHeading'
 import { Card, WidgetHead } from './ui'
 const GeographicParkMap = lazy(() => import('./GeographicParkMap'))
@@ -23,14 +20,13 @@ const FACILITY_FILTERS: { id: FacilityFilter; activeBg: string; dot?: string }[]
 ]
 
 /** Facility filters update this page's map; they never navigate to the forecast. */
-export function FacilityFinder({ careFilter, onFilter, userLoc, watching, locError, onToggleLocation, onSimulationChange, voiceEnabled = false, onToggleVoice, onSpeak }: {
+export function FacilityFinder({ careFilter, onFilter, userLoc, watching, locError, onToggleLocation, voiceEnabled = false, onToggleVoice, onSpeak }: {
   careFilter: FacilityFilter
   onFilter: (filter: FacilityFilter) => void
   userLoc: UserLocation | null
   watching: boolean
   locError: string | null
   onToggleLocation: () => void
-  onSimulationChange?: (enabled: boolean) => void
   voiceEnabled?: boolean
   onToggleVoice?: () => void
   onSpeak?: (text: string) => void
@@ -46,26 +42,14 @@ export function FacilityFinder({ careFilter, onFilter, userLoc, watching, locErr
   const [navigating, setNavigating] = useState(false)
   const { data: park, error: mapError, retry: retryMap } = useParkData()
   const allFacilities = useMemo(() => park ? mappedFacilities(park) : [], [park])
-  const simulation = useVirtualWalk(park, allFacilities.find((facility) => facility.id === selectedFacId) ?? null, routeProfile)
-  const simCopy = SIM_COPY[lang]
-  const compass = useDeviceHeading(watching && !simulation.enabled)
+  const compass = useDeviceHeading(watching)
   const facing = useMemo<Facing | null>(() => {
-    if (simulation.enabled) return simulation.facingHeading === null ? null : { degrees: simulation.facingHeading, source: 'virtual' }
     if (!watching) return null
     if (compass.heading) return compass.heading
     if (typeof userLoc?.heading === 'number' && (userLoc.speed ?? 0) >= .5) return { degrees: userLoc.heading, source: 'travel' }
     return null
-  }, [simulation.enabled, simulation.facingHeading, watching, compass.heading, userLoc])
-  useEffect(() => {
-    onSimulationChange?.(simulation.enabled)
-    return () => onSimulationChange?.(false)
-  }, [simulation.enabled, onSimulationChange])
-  // The test source is separate from navigator.geolocation, including on entry by URL.
-  useEffect(() => {
-    if (simulation.enabled && watching) onToggleLocation()
-  }, [simulation.enabled, watching, onToggleLocation])
-  const effectiveLoc = simulation.enabled ? simulation.position : userLoc
-  const isDemoLoc = simulation.enabled
+  }, [watching, compass.heading, userLoc])
+  const effectiveLoc = userLoc
 
   const effectiveProj = useMemo(
     () => effectiveLoc && park ? { inside: insidePark(park, effectiveLoc), centerDistM: distanceMeters(effectiveLoc.lat, effectiveLoc.lng, ...PARK_CENTER) } : null,
@@ -132,17 +116,11 @@ export function FacilityFinder({ careFilter, onFilter, userLoc, watching, locErr
     } else if (list[0]) setSelectedFacId(list[0].id)
   }
 
-  const startSimulation = (id: VirtualOrigin = 'kspo') => {
-    setNavigating(false)
-    simulation.activate(id)
-  }
-
   const selectedFac = sortedFacilities.find((f) => f.id === selectedFacId) ?? sortedFacilities[0] ?? null
   const activeRoute = selectedFac && effectiveProj?.inside ? (routeById.get(selectedFac.id) ?? null) : null
   const selectedDistM = selectedFac ? directDistById.get(selectedFac.id) : undefined
 
   const startNavigation = () => {
-    simulation.exit()
     if (navigating && watching) {
       setNavigating(false)
       onToggleLocation()
@@ -168,12 +146,8 @@ export function FacilityFinder({ careFilter, onFilter, userLoc, watching, locErr
           <input type="checkbox" className="h-4 w-4 accent-[#1b6b4b]" checked={routeProfile === 'avoid-steps'} onChange={(event) => setRouteProfile(event.target.checked ? 'avoid-steps' : 'walk')} />
           {t.avoidSteps}
         </label>
-        {!simulation.enabled && <div className="flex flex-wrap gap-2">
-          <button type="button" className="min-h-12 rounded-[10px] border border-line bg-white px-3 py-3 text-[13px] font-medium text-ink hover:bg-sunk" onClick={() => startSimulation()}>{simCopy.entry}</button>
-          <button type="button" className="min-h-12 rounded-[10px] bg-[#1b6b4b] px-5 py-3 text-[15px] font-semibold text-white hover:bg-[#15583e]" onClick={startNavigation}>{navigating && watching ? t.stopNavigation : t.startNavigation}</button>
-        </div>}
+        <button type="button" className="min-h-12 rounded-[10px] bg-[#1b6b4b] px-5 py-3 text-[15px] font-semibold text-white hover:bg-[#15583e]" onClick={startNavigation}>{navigating && watching ? t.stopNavigation : t.startNavigation}</button>
       </div>}
-      {simulation.enabled && <div className="mb-3 lg:hidden"><VirtualWalkPanel simulation={simulation} data={park} /></div>}
       {park ? <Suspense fallback={<p role="status" className="py-16 text-center text-[14px] text-ink-2">{t.mapLoading}</p>}><GeographicParkMap
         data={park}
         mode="care"
@@ -185,13 +159,10 @@ export function FacilityFinder({ careFilter, onFilter, userLoc, watching, locErr
         onSelectFacility={chooseFacility}
         route={activeRoute}
         userLoc={effectiveLoc}
-        isDemoLoc={isDemoLoc}
-        following={simulation.enabled || navigating && watching}
-        simulationPlaying={simulation.playing}
+        following={navigating && watching}
         facing={facing}
         compass={compass}
-        virtualControls={simulation.enabled ? <VirtualWalkPanel simulation={simulation} data={park} compact /> : undefined}
-        onStopNavigation={simulation.enabled ? simulation.pause : startNavigation}
+        onStopNavigation={startNavigation}
       /></Suspense> : <div role="status" className="rounded-[14px] border border-line bg-sunk px-4 py-16 text-center text-[14px] text-ink-2">{mapError ? <>{t.mapLoadError}<button type="button" className="ml-3 min-h-11 rounded-[8px] bg-white px-4 font-semibold" onClick={retryMap}>{t.retryMap}</button></> : t.mapLoading}</div>}
     </div>
   )
@@ -218,12 +189,8 @@ export function FacilityFinder({ careFilter, onFilter, userLoc, watching, locErr
       <div data-park-route-status className="rounded-[14px] border border-line bg-white p-4 text-[13px] leading-relaxed text-ink">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span
-              className={`rounded-[6px] px-2 py-0.5 text-[11px] font-semibold text-white ${
-                isDemoLoc ? 'bg-[#d97706]' : 'bg-[#3182f6]'
-              }`}
-            >
-              {isDemoLoc ? simCopy.badge : navigating && watching ? t.routeActiveBadge : t.routePreviewBadge}
+            <span className="rounded-[6px] bg-[#3182f6] px-2 py-0.5 text-[11px] font-semibold text-white">
+              {navigating && watching ? t.routeActiveBadge : t.routePreviewBadge}
             </span>
             <span className="font-bold text-ink">
               {t.routeSummary(formatDistance(activeRoute.distanceM), activeRoute.walkMin)}
@@ -244,7 +211,7 @@ export function FacilityFinder({ careFilter, onFilter, userLoc, watching, locErr
             </button>
           )}
         </div>
-        {locError && !isDemoLoc && <p role="status" className="mt-2 font-semibold text-[#d92d3a]">{locError}</p>}
+        {locError && <p role="status" className="mt-2 font-semibold text-[#d92d3a]">{locError}</p>}
         <p className="mt-2 text-[18px] font-semibold leading-snug text-ink" aria-live="polite">
           {effectiveLoc && effectiveLoc.accuracy > 35 ? t.gpsLowAccuracy : t.routeTurn(activeRoute.nextTurn.kind, formatDistance(activeRoute.nextTurn.distanceM))}
         </p>
@@ -254,12 +221,12 @@ export function FacilityFinder({ careFilter, onFilter, userLoc, watching, locErr
           {' → '}
           <span className="font-semibold text-ink">{selectedFac.text[lang].name}</span>
         </p>
-        {effectiveLoc && <p className="mt-1 text-[12px] text-ink-2">{isDemoLoc ? `${simCopy.speed} ${simulation.speed}× · ${simulation.inaccurate ? simCopy.accuracy : simCopy.badge}` : t.gpsAccuracy(Math.round(effectiveLoc.accuracy))}{activeRoute.steps ? ` · ${t.routeHasSteps}` : ''}</p>}
+        {effectiveLoc && <p className="mt-1 text-[12px] text-ink-2">{t.gpsAccuracy(Math.round(effectiveLoc.accuracy))}{activeRoute.steps ? ` · ${t.routeHasSteps}` : ''}</p>}
         <p className="mt-2 text-[12px] text-ink-2">{t.careCaveat}</p>
       </div>
     ) : (
       <div className="rounded-[12px] bg-[#f2f4f6] px-3.5 py-2.5 text-[12px] leading-relaxed text-ink-2">
-        {locError && !isDemoLoc ? (
+        {locError ? (
           <p className="font-semibold text-[#f04452]">{locError}</p>
         ) : effectiveProj && !effectiveProj.inside ? (
           <p className="font-semibold text-ink">{t.routeOutsideHint(formatDistance(effectiveProj.centerDistM))}</p>
@@ -273,7 +240,6 @@ export function FacilityFinder({ careFilter, onFilter, userLoc, watching, locErr
 
   const careDetailsNode = (
     <div className="flex min-w-0 flex-col gap-3">
-      {simulation.enabled && <div className="hidden lg:block"><VirtualWalkPanel simulation={simulation} data={park} /></div>}
       {selectedFac && (
         <div className="rounded-[14px] border border-line bg-[#fafbfc] p-3.5">
           <div className="flex items-start justify-between gap-2">

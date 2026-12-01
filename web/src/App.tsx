@@ -18,7 +18,6 @@ import type { FacilityFilter } from './lib/facilities'
 import type { UserLocation } from './lib/geo'
 import { T, gateName, useLang } from './lib/i18n'
 import { speakText, stopSpeech } from './lib/speech'
-import { SIM_COPY } from './lib/simulationCopy'
 import {
   applyLiveCalibration,
   computeLiveCalibration,
@@ -86,7 +85,6 @@ function loadInitialVoice(): boolean {
 export default function App() {
   const { lang } = useLang()
   const t = T[lang]
-  const simulationHeader = { ko: '가상 테스트 중', en: 'Simulation', ja: '仮想テスト中', zh: '虚拟测试中' }[lang]
   const [site, setSite] = useState<SiteData | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [view, setView] = useState<AppView>(viewFromUrl)
@@ -115,7 +113,6 @@ export default function App() {
 
   // 실시간 GPS 상태 (상단 바 · 지도 위젯 공통 공유)
   const [watching, setWatching] = useState(false)
-  const [virtualLocationActive, setVirtualLocationActive] = useState(false)
   const [userLoc, setUserLoc] = useState<UserLocation | null>(null)
   const [locError, setLocError] = useState<string | null>(null)
   const watchIdRef = useRef<number | null>(null)
@@ -455,21 +452,19 @@ export default function App() {
             <button
               type="button"
               onClick={toggleLocation}
-              disabled={virtualLocationActive}
-              title={virtualLocationActive ? SIM_COPY[lang].badge : undefined}
               aria-pressed={watching}
               className={`order-4 inline-flex items-center gap-1 whitespace-nowrap rounded-[10px] px-2 py-1 text-[11.5px] font-semibold transition-colors sm:gap-1.5 sm:px-3.5 sm:py-1.5 sm:text-[13px] ${
-                virtualLocationActive ? 'bg-[#fff2d8] text-[#875313]' : watching
+                watching
                   ? 'bg-[#3182f6] text-white'
                   : 'bg-[#e8f5ee] text-[#1b6b4b] hover:bg-[#d7eee2]'
               }`}
             >
               <span
-                className={`h-2 w-2 rounded-full ${virtualLocationActive ? 'bg-[#b7791f]' : watching ? 'animate-pulse bg-white' : 'bg-[#1b6b4b]'}`}
+                className={`h-2 w-2 rounded-full ${watching ? 'animate-pulse bg-white' : 'bg-[#1b6b4b]'}`}
                 aria-hidden
               />
-              <span className="sm:hidden">{virtualLocationActive ? simulationHeader : watching ? (userLoc ? navLocText.tracking : navLocText.finding) : navLocText.watch}</span>
-              <span className="hidden sm:inline">{virtualLocationActive ? simulationHeader : watching ? (userLoc ? t.locTracking : t.locFinding) : t.locWatch}</span>
+              <span className="sm:hidden">{watching ? (userLoc ? navLocText.tracking : navLocText.finding) : navLocText.watch}</span>
+              <span className="hidden sm:inline">{watching ? (userLoc ? t.locTracking : t.locFinding) : t.locWatch}</span>
             </button>
           </div>
         </div>
@@ -484,7 +479,6 @@ export default function App() {
             watching={watching}
             locError={locError}
             onToggleLocation={toggleLocation}
-            onSimulationChange={setVirtualLocationActive}
             voiceEnabled={voiceEnabled}
             onToggleVoice={toggleVoice}
             onSpeak={speakNow}

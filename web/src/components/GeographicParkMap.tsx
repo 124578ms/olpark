@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import * as L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { Camera, Compass, Crosshair, LocateFixed, Maximize2, Minus, Plus, X } from 'lucide-react'
@@ -7,7 +7,6 @@ import type { UserLocation } from '../lib/geo'
 import { GATE_COORDS } from '../lib/geo'
 import { formatDistance } from '../lib/geo'
 import { PARK_COPY } from '../lib/parkCopy'
-import { SIM_COPY } from '../lib/simulationCopy'
 import { MAP_VIEW_COPY } from '../lib/mapViewCopy'
 import type { DeviceHeading, Facing } from '../lib/deviceHeading'
 import { normalizeHeading } from '../lib/geo'
@@ -17,7 +16,7 @@ import { insidePark, type ParkData } from '../lib/parkData'
 import type { ParkRoute } from '../lib/parkRouting'
 import type { GateLoad } from '../lib/model'
 
-type Props = { data: ParkData; facilities: MappedFacility[]; selectedFacilityId: string | null; onSelectFacility: (id: string) => void; userLoc: UserLocation | null; route: ParkRoute | null; following: boolean; isDemoLoc: boolean; onStopNavigation?: () => void; simulationPlaying?: boolean; virtualControls?: ReactNode; facing: Facing | null; compass: DeviceHeading } & (
+type Props = { data: ParkData; facilities: MappedFacility[]; selectedFacilityId: string | null; onSelectFacility: (id: string) => void; userLoc: UserLocation | null; route: ParkRoute | null; following: boolean; onStopNavigation?: () => void; facing: Facing | null; compass: DeviceHeading } & (
   | { mode: 'gates'; best: GateLoad; highlightVenue: string | null; viewMode?: never; overviewNonce?: never; activeCategory?: never }
   | { mode: 'care'; viewMode?: 'overview' | 'single'; overviewNonce?: number; activeCategory?: FacilityCategory; best?: never; highlightVenue?: never }
 )
@@ -42,7 +41,7 @@ function label(text: string, className: string) {
 }
 
 function MapSurface({ expanded = false, onExpand, mapStyle, onMapStyle, ...props }: Props & { expanded?: boolean; onExpand?: () => void; mapStyle: 'street' | 'park'; onMapStyle: (style: 'street' | 'park') => void }) {
-  const { data, facilities, selectedFacilityId, onSelectFacility, userLoc, route, mode, best, highlightVenue, viewMode, overviewNonce, activeCategory, following, isDemoLoc, facing, compass } = props
+  const { data, facilities, selectedFacilityId, onSelectFacility, userLoc, route, mode, best, highlightVenue, viewMode, overviewNonce, activeCategory, following, facing, compass } = props
   const { lang } = useLang()
   const copy = COPY[lang]
   const view = MAP_VIEW_COPY[lang]
@@ -202,8 +201,8 @@ function MapSurface({ expanded = false, onExpand, mapStyle, onMapStyle, ...props
     if (!userLoc) { layers.group.remove(); return }
     const update = () => {
       const point: L.LatLngTuple = [userLoc.lat, userLoc.lng]
-      const color = isDemoLoc ? '#d97706' : '#3182f6'
-      const caption = isDemoLoc ? copy.demo : copy.locationLabel
+      const color = '#3182f6'
+      const caption = copy.locationLabel
       if (layers.text.textContent !== caption) layers.text.textContent = caption
       layers.accuracy.setLatLng(point).setRadius(Math.max(1, userLoc.accuracy)).setStyle({ color, fillColor: color })
       layers.dot.setLatLng(point).setStyle({ fillColor: color })
@@ -214,7 +213,7 @@ function MapSurface({ expanded = false, onExpand, mapStyle, onMapStyle, ...props
     if (!zoomingRef.current) update()
     map.on('zoomend', update)
     return () => { map.off('zoomend', update) }
-  }, [map, userLoc, isDemoLoc, copy.demo, copy.locationLabel])
+  }, [map, userLoc, copy.locationLabel])
 
   useEffect(() => {
     if (!map) return
@@ -235,12 +234,12 @@ function MapSurface({ expanded = false, onExpand, mapStyle, onMapStyle, ...props
       const previous = rotationRef.current
       const degrees = previous === null ? facing.degrees : previous + ((facing.degrees - normalizeHeading(previous) + 540) % 360) - 180
       pointer.style.transform = `rotate(${degrees}deg)`
-      pointer.style.setProperty('--heading-color', isDemoLoc ? '#d97706' : '#3182f6')
+      pointer.style.setProperty('--heading-color', '#3182f6')
       pointer.dataset.heading = String(Math.round(facing.degrees))
       pointer.dataset.headingSource = facing.source
       rotationRef.current = degrees
     }
-  }, [map, userLoc, facing, isDemoLoc])
+  }, [map, userLoc, facing])
 
   useEffect(() => { setFollow(following) }, [following])
   useEffect(() => { followStartedRef.current = false }, [map, follow])
@@ -296,7 +295,6 @@ function MapSurface({ expanded = false, onExpand, mapStyle, onMapStyle, ...props
     <div className="geographic-map-frame">
       <div ref={containerRef} className="geographic-map" role="region" aria-label={copy.region} />
       {expanded && following && route ? <div className="park-map-guidance" aria-live="polite">
-        {isDemoLoc && <p className="mb-1 text-[12px] font-semibold text-[#875313]">{SIM_COPY[lang].badge}</p>}
         <p className="text-[18px] font-semibold leading-snug text-ink">{userLoc && userLoc.accuracy > 35 ? PARK_COPY[lang].gpsLowAccuracy : PARK_COPY[lang].routeTurn(route.nextTurn.kind, formatDistance(route.nextTurn.distanceM))}</p>
         <p className="mt-1 text-[13px] text-ink-2">{PARK_COPY[lang].routeSummary(formatDistance(route.distanceM), route.walkMin)}</p>
       </div> : <span className="park-north-label" aria-hidden>↑ {copy.north}</span>}
@@ -304,8 +302,8 @@ function MapSurface({ expanded = false, onExpand, mapStyle, onMapStyle, ...props
     {tileError && mapStyle === 'street' && <p role="status" className="bg-[#fff8e8] px-3 py-2 text-[12px] text-[#875313]">{view.tileError}</p>}
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-white px-3 py-1 text-[12px] text-ink-2">
       <span data-facing-label>{headingLabel}{facing ? ` ${Math.round(facing.degrees) % 360}°` : ''}</span>
-      {!isDemoLoc && facing?.source === 'travel' && (compass.status === 'denied' || compass.status === 'unavailable') && <span role="status" className="text-[#875313]">{compass.status === 'denied' ? view.denied : view.unavailable}</span>}
-      {!isDemoLoc && <button type="button" aria-label={view.compass} aria-pressed={compass.status === 'active' || compass.status === 'waiting'} className={`${button} gap-1 px-2 text-[12px] ${compass.status === 'active' ? 'bg-[#e8f5ee] text-[#1b6b4b]' : ''}`} disabled={!userLoc} onClick={() => void compass.toggle()}><Compass size={17} aria-hidden />{compass.status === 'active' ? view.device : view.enable}</button>}
+      {facing?.source === 'travel' && (compass.status === 'denied' || compass.status === 'unavailable') && <span role="status" className="text-[#875313]">{compass.status === 'denied' ? view.denied : view.unavailable}</span>}
+      <button type="button" aria-label={view.compass} aria-pressed={compass.status === 'active' || compass.status === 'waiting'} className={`${button} gap-1 px-2 text-[12px] ${compass.status === 'active' ? 'bg-[#e8f5ee] text-[#1b6b4b]' : ''}`} disabled={!userLoc} onClick={() => void compass.toggle()}><Compass size={17} aria-hidden />{compass.status === 'active' ? view.device : view.enable}</button>
       <span className="text-ink-3">{copy.hint}</span>
     </div>
   </div>
@@ -318,15 +316,10 @@ export default function GeographicParkMap(props: Props) {
   const id = useId()
   const [expanded, setExpanded] = useState(false)
   const [mapStyle, setMapStyle] = useState<'street' | 'park'>('street')
-  const previousDemo = useRef(props.isDemoLoc)
   const hasRoute = Boolean(props.route)
   useEffect(() => {
-    if (props.following && hasRoute && (!props.isDemoLoc || props.simulationPlaying) && window.matchMedia('(max-width: 767px)').matches) setExpanded(true)
-  }, [props.following, hasRoute, props.isDemoLoc, props.simulationPlaying])
-  useEffect(() => {
-    if (previousDemo.current && !props.isDemoLoc) setExpanded(false)
-    previousDemo.current = props.isDemoLoc
-  }, [props.isDemoLoc])
+    if (props.following && hasRoute && window.matchMedia('(max-width: 767px)').matches) setExpanded(true)
+  }, [props.following, hasRoute])
   useEffect(() => {
     if (!expanded || !dialogRef.current) return
     const dialog = dialogRef.current
@@ -342,12 +335,11 @@ export default function GeographicParkMap(props: Props) {
         <header className="flex shrink-0 items-center justify-between border-b border-line px-4 py-2">
           <h2 id={id} className="text-[18px] font-semibold">{copy.title}</h2>
           <div className="flex shrink-0 items-center gap-1">
-            {props.following && props.onStopNavigation && !props.isDemoLoc && <button type="button" className="min-h-11 rounded-[8px] bg-sunk px-3 text-[13px] font-medium" onClick={() => { props.onStopNavigation?.(); setExpanded(false) }}>{PARK_COPY[lang].stopNavigation}</button>}
+            {props.following && props.onStopNavigation && <button type="button" className="min-h-11 rounded-[8px] bg-sunk px-3 text-[13px] font-medium" onClick={() => { props.onStopNavigation?.(); setExpanded(false) }}>{PARK_COPY[lang].stopNavigation}</button>}
             <button type="button" autoFocus className="inline-flex h-11 w-11 items-center justify-center rounded-[8px] hover:bg-sunk" aria-label={copy.close} onClick={() => setExpanded(false)}><X size={22} aria-hidden /></button>
           </div>
         </header>
         <MapSurface {...props} mapStyle={mapStyle} onMapStyle={setMapStyle} expanded />
-        {props.isDemoLoc && props.virtualControls && <div className="shrink-0">{props.virtualControls}</div>}
       </div>}
     </dialog>
   </>

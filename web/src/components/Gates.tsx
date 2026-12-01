@@ -75,7 +75,7 @@ export function Gates({ loads, hour, best, rows, venueId, onVenue, events, userL
         {park ? <Suspense fallback={<p role="status" className="py-16 text-center text-[14px] text-ink-2">{t.mapLoading}</p>}><GeographicParkMap
           data={park} mode="gates" best={best} highlightVenue={guide.mapName}
           facilities={[]} selectedFacilityId={null} onSelectFacility={() => {}}
-          route={null} userLoc={userLoc} isDemoLoc={false} following={false} facing={facing} compass={compass}
+          route={null} userLoc={userLoc} following={false} facing={facing} compass={compass}
         /></Suspense> : <div role="status" className="rounded-[14px] border border-line bg-sunk px-4 py-16 text-center text-[14px] text-ink-2">{mapError ? <>{t.mapLoadError}<button type="button" className="ml-3 min-h-11 rounded-[8px] bg-white px-4 font-semibold" onClick={retryMap}>{t.retryMap}</button></> : t.mapLoading}</div>}
       </div>
       <div className="mt-3 flex flex-col gap-3">
