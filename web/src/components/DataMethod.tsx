@@ -91,6 +91,14 @@ export function DataMethod({ site, defaultExpanded = false }: { site: SiteData; 
                     </li>
                   ))}
                 </ol>
+                <p className="mt-3 text-[12px] leading-relaxed text-ink-2">
+                  {{
+                    ko: '안내 화면의 ‘주차 예상’은 관측 출입문의 과거 이용 비중으로 전체 주차 대수를 환산한 추정 등급입니다. 공원 혼잡도는 서울시가 제공한 등급을 표시합니다.',
+                    en: 'The guide’s parking status estimates total occupancy from the observed gates’ historical shares. Park crowd status uses Seoul’s published classification.',
+                    ja: '案内画面の駐車予測は、観測ゲートの過去の利用割合から全体の駐車台数を推定した等級です。園内の混雑度はソウル市の公表値です。',
+                    zh: '指南中的停车状态根据观测入口的历史使用占比估算整体停车数量。园内拥挤状态采用首尔市公布的等级。',
+                  }[lang]}
+                </p>
               </div>
 
               {site.validation && (

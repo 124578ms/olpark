@@ -2,6 +2,7 @@ import { FACILITY_CAT_META, type Facility, type FacilityCategory, type FacilityF
 import { formatDistance, projectUserLocation, type UserLocation } from '../lib/geo'
 import { T, gateMapLabel, gateShort, translatePlace, useLang } from '../lib/i18n'
 import type { GateLoad } from '../lib/model'
+import { ParkMapViewport } from './ParkMapViewport'
 
 // 올림픽공원 약도. 한국체육산업개발 공원 주차 안내도의 배치를 따라 직접 그렸어요(정북 방향 아님, 축척 없음).
 // 좌표계는 1100×780. 출입문은 차량 출입문(입출차 데이터에 있는 7곳)만 표시
@@ -141,7 +142,11 @@ export function ParkMap({
   const proj = userLoc ? projectUserLocation(userLoc.lat, userLoc.lng) : null
   const polyPoints = routePoints && routePoints.length >= 2 ? routePoints.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ') : null
   const isCare = mode === 'care'
+  const selected = isCare ? facilities.find((facility) => facility.id === selectedFacilityId) : null
+  const venue = VENUES.find((item) => item.name === highlightVenue)
+  const focusPoint = selected ?? venue ?? GATES[best.gate] ?? { x: W / 2, y: H / 2 }
   return (
+    <ParkMapViewport focusPoint={focusPoint} focusKey={`${mode}:${selectedFacilityId}:${highlightVenue}:${best.gate}`} userPoint={proj?.inside ? proj : null}>
     <div className="relative">
       <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label={t.mapAria}>
         {/* 둘레 도로 */}
@@ -338,7 +343,7 @@ export function ParkMap({
                 top: `${(f.y / H) * 100}%`,
                 backgroundColor: meta.color,
               }}
-              className={`absolute flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white text-white shadow-md transition-transform sm:h-7 sm:w-7 ${
+              className={`absolute flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-[7px] border-white/80 text-white shadow-sm transition-transform ${
                 active ? 'z-30 scale-125 ring-4 ring-[#2563eb]/35' : 'z-10 hover:z-20 hover:scale-110'
               }`}
             >
@@ -362,8 +367,8 @@ export function ParkMap({
                 top: `${Math.min(92, Math.max(8, ((sel.y + (above ? -24 : 26)) / H) * 100))}%`,
               }}
             >
-              <span className="inline-flex max-w-[180px] items-center gap-1 truncate rounded-full border border-line-strong bg-ink px-2.5 py-0.5 text-[11px] font-semibold text-paper shadow-md sm:max-w-[230px]">
-                <span className="text-[10px] opacity-75">{t.mapGoalBadge}</span>
+              <span className="inline-flex max-w-[260px] items-center gap-1.5 truncate rounded-[8px] border border-line-strong bg-ink px-3 py-1.5 text-[14px] font-semibold text-paper shadow-md">
+                <span className="text-[11px] opacity-75">{t.mapGoalBadge}</span>
                 <span className="truncate">{sel.text[lang].name}</span>
               </span>
             </div>
@@ -390,7 +395,7 @@ export function ParkMap({
             <span
               className={`inline-flex items-baseline gap-1 whitespace-nowrap rounded-md border shadow-[0_1px_2px_rgb(0_0_0/0.12)] ${
                 isCare
-                  ? 'border-black/15 bg-surface/90 px-1.5 py-0.5 text-[10px] font-medium text-ink-2'
+                  ? 'border-black/15 bg-surface/95 px-2 py-1 text-[12px] font-semibold text-ink-2'
                   : isBest
                     ? 'border-[#1b6b4b] bg-[#1b6b4b] px-1.5 py-0.5 text-[11px] font-semibold text-white sm:px-2 sm:py-1 sm:text-[13px]'
                     : 'border-black/15 bg-surface px-1.5 py-0.5 text-[11px] font-semibold text-ink sm:px-2 sm:py-1 sm:text-[13px]'
@@ -410,5 +415,6 @@ export function ParkMap({
         )
       })}
     </div>
+    </ParkMapViewport>
   )
 }

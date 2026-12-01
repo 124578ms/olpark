@@ -1,0 +1,25 @@
+Olympic Park vector map and walking network
+
+Copyright OpenStreetMap contributors.
+https://www.openstreetmap.org/copyright
+
+This derived database (park-map.json: geometries, coordinates, graph and OSM
+landmarks) is made available under the Open Database License, ODbL 1.0:
+https://opendatacommons.org/licenses/odbl/1-0/
+
+The complete derived database is downloadable beside this notice:
+park-map.json
+
+Source, extraction timestamp and SHA-256 are recorded in its metadata.
+Rebuild with scripts/import_park_map.py; --fetch uses a bounded Overpass query.
+Routing uses this local dataset, without per-visit queries to the OSM data API
+or Overpass. The standard map background separately loads visible OSM raster
+tiles during interactive browsing, subject to the OSM Tile Usage Policy:
+https://operations.osmfoundation.org/policies/tiles/
+
+The graph preserves OSM node connectivity. Separate components are not joined.
+Building/plaza coordinates are reference locations, not surveyed entrances.
+Wheelchair accessibility of untagged paths has not been confirmed.
+
+The database licence does not change the separate licence of the application
+code or separately sourced facility service descriptions.

@@ -1,9 +1,6 @@
 import type { CSSProperties } from 'react'
-import { motion } from 'motion/react'
 import cosmosBottomLeftUrl from '../assets/cosmos-bottom-left.webp'
 import cosmosTopRightUrl from '../assets/cosmos-top-right.webp'
-
-const EASE_GROW = [0.22, 1, 0.36, 1] as const
 
 interface FallingPetalSpec {
   id: string
@@ -51,29 +48,9 @@ export function CosmosBloomBackdrop() {
     >
       {/* Bottom-left climbing cosmos branch anchored directly to the viewport bottom-left corner */}
       <div className="cosmos-branch-left pointer-events-none absolute bottom-0 left-0 w-[86vw] max-w-[390px] sm:w-[64vw] sm:max-w-[780px] lg:w-[58vw] lg:max-w-[860px]">
-        <motion.div
+        <div
           data-cosmos-branch="left"
-          initial={{
-            opacity: 0,
-            scale: 0.76,
-            rotate: -6,
-            x: -16,
-            y: 24,
-            clipPath: 'circle(10% at 8% 92%)',
-          }}
-          animate={{
-            opacity: 1,
-            scale: 1,
-            rotate: 0,
-            x: 0,
-            y: 0,
-            clipPath: 'circle(145% at 8% 92%)',
-          }}
-          transition={{ duration: 1.45, delay: 1.15, ease: EASE_GROW }}
-          style={{
-            transformOrigin: '0% 100%',
-            willChange: 'transform, opacity, clip-path',
-          }}
+          className="cosmos-reveal-left"
         >
           <img
             src={cosmosBottomLeftUrl}
@@ -83,34 +60,14 @@ export function CosmosBloomBackdrop() {
             data-cosmos-art="left"
             className="block h-auto w-full mix-blend-multiply"
           />
-        </motion.div>
+        </div>
       </div>
 
       {/* Top-right sweeping cosmos branch anchored directly to the viewport top-right corner */}
       <div className="cosmos-branch-right pointer-events-none absolute right-0 top-0 w-[82vw] max-w-[360px] sm:w-[56vw] sm:max-w-[680px] lg:w-[50vw] lg:max-w-[740px]">
-        <motion.div
+        <div
           data-cosmos-branch="right"
-          initial={{
-            opacity: 0,
-            scale: 0.76,
-            rotate: 6,
-            x: 16,
-            y: -20,
-            clipPath: 'circle(10% at 92% 8%)',
-          }}
-          animate={{
-            opacity: 1,
-            scale: 1,
-            rotate: 0,
-            x: 0,
-            y: 0,
-            clipPath: 'circle(145% at 92% 8%)',
-          }}
-          transition={{ duration: 1.45, delay: 1.32, ease: EASE_GROW }}
-          style={{
-            transformOrigin: '100% 0%',
-            willChange: 'transform, opacity, clip-path',
-          }}
+          className="cosmos-reveal-right"
         >
           <img
             src={cosmosTopRightUrl}
@@ -120,7 +77,7 @@ export function CosmosBloomBackdrop() {
             data-cosmos-art="right"
             className="block h-auto w-full mix-blend-multiply"
           />
-        </motion.div>
+        </div>
       </div>
 
       {/* 12 natural falling & fluttering watercolor cosmos petals */}

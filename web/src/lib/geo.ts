@@ -7,11 +7,11 @@ export const PARK_CENTER: [number, number] = [37.5192, 127.1225]
 
 /** 약도 내 출입문 위치에 대응하는 실제 WGS84 근사 좌표 */
 export const GATE_COORDS: Record<string, [number, number]> = {
-  북2: [37.52487, 127.12988],
+  북2: [37.5240952, 127.1280411],
   동2: [37.5156, 127.12975],
-  남2: [37.51455, 127.12391],
+  남2: [37.51449, 127.12197],
   남3: [37.515, 127.11902],
-  남4: [37.51617, 127.11716],
+  남4: [37.5163896, 127.1159883],
   서1: [37.52017, 127.11602],
   서2: [37.52211, 127.11776],
 }
@@ -20,6 +20,8 @@ export type UserLocation = {
   lat: number
   lng: number
   accuracy: number
+  heading?: number | null
+  speed?: number | null
 }
 
 export type MapProjection = {
@@ -51,6 +53,13 @@ export function unprojectFromMap(x: number, y: number): { lat: number; lng: numb
 }
 
 export type Octant = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7
+
+export function normalizeHeading(degrees: number): number { return ((degrees % 360) + 360) % 360 }
+export function bearingDegrees(from: { lat: number; lng: number }, to: { lat: number; lng: number }): number {
+  const radians = Math.PI / 180
+  const a = from.lat * radians, b = to.lat * radians, delta = (to.lng - from.lng) * radians
+  return normalizeHeading(Math.atan2(Math.sin(delta) * Math.cos(b), Math.cos(a) * Math.sin(b) - Math.sin(a) * Math.cos(b) * Math.cos(delta)) / radians)
+}
 
 export function bearingOctant(lat1: number, lng1: number, lat2: number, lng2: number): Octant {
   const dLng = (lng2 - lng1) * Math.cos(((lat1 + lat2) / 2) * (Math.PI / 180))

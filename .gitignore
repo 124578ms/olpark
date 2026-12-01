@@ -16,5 +16,7 @@ all-public-data-*.md
 service-design-*.md
 design-direction.md
 __pycache__/
+# OSM source cache; the attributed derived database is shipped in web/public/data.
+data/osm/olpark-source.json
 # 제출 서류 (개인정보 포함)
 제출/

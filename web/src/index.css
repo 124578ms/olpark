@@ -86,6 +86,78 @@ html[data-text-scale="3"] body {
   box-shadow: 0 2px 12px rgb(25 31 40 / 0.03);
 }
 
+@keyframes page-enter {
+  0%, 24% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes page-leave {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+.page-transition-enter {
+  animation: page-enter 450ms cubic-bezier(0.42, 0, 0.58, 1);
+  will-change: opacity;
+}
+
+.page-transition-leave {
+  pointer-events: none;
+  animation: page-leave 450ms cubic-bezier(0.42, 0, 0.58, 1) both;
+  will-change: opacity;
+}
+
+@keyframes page-content-leave {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+.page-transition-leave :is(header, main, footer) {
+  animation: page-content-leave 90ms ease-out both;
+}
+
+.guide-card,
+.guide-card-icon,
+.guide-card-badge,
+.guide-card-title,
+.guide-card-cta {
+  transition: background-color 220ms ease, color 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
+}
+
+.guide-card-details { display: none; }
+
+@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+  .guide-card-details {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity 180ms ease, transform 180ms ease;
+  }
+
+  .guide-card:is(:hover, :focus-visible) {
+    background-color: var(--guide-accent);
+    border-color: var(--guide-accent);
+    box-shadow: 0 8px 24px rgb(25 31 40 / 0.08);
+  }
+
+  .guide-card:is(:hover, :focus-visible) :is(.guide-card-title, .guide-card-cta) { color: white; }
+  .guide-card:is(:hover, :focus-visible) .guide-card-icon {
+    color: white;
+    background-color: rgb(255 255 255 / 0.15);
+  }
+  .guide-card:is(:hover, :focus-visible) .guide-card-badge {
+    color: white;
+    background-color: rgb(0 0 0 / 0.12);
+  }
+  .guide-card:is(:hover, :focus-visible) .guide-card-details {
+    color: rgb(255 255 255 / 0.95);
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 :focus-visible {
   outline: 2px solid var(--color-park);
   outline-offset: 2px;
@@ -93,6 +165,9 @@ html[data-text-scale="3"] body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .page-transition-enter { animation: none !important; }
+  .page-transition-leave { display: none; }
+
   *,
   *::before,
   *::after {
@@ -101,12 +176,75 @@ html[data-text-scale="3"] body {
   }
 }
 
-/* 약도의 작은 이름표는 좁은 화면에서 숨김 (출입문 표지만 남김) */
-@media (max-width: 639px) {
-  .map-minor {
-    display: none;
-  }
+.park-map-shell {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  background: #fafbfc;
 }
+.park-map-scroller {
+  height: clamp(360px, 50dvh, 520px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  cursor: grab;
+  scrollbar-width: thin;
+}
+.park-map-scroller:active { cursor: grabbing; }
+.park-map-dialog {
+  width: calc(100% - 24px);
+  max-width: 1400px;
+  height: calc(100dvh - 24px);
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 16px;
+  color: var(--color-ink);
+  background: white;
+}
+.park-map-dialog::backdrop { background: rgb(15 23 42 / 0.45); }
+.park-map-expanded {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  border: 0;
+  border-radius: 0;
+}
+.park-map-expanded .park-map-scroller { flex: 1; min-height: 0; height: auto; }
+.park-map-expanded > :not(.park-map-scroller) { flex-shrink: 0; }
+
+.geographic-map-shell { min-width: 0; overflow: hidden; border: 1px solid var(--color-line); border-radius: 14px; background: white; }
+.geographic-map-frame { position: relative; height: clamp(400px, 58dvh, 560px); isolation: isolate; }
+.geographic-map.leaflet-container { height: 100%; width: 100%; background: #f5f6f6; font-family: inherit; }
+.geographic-map-shell.is-expanded { display: flex; flex: 1; min-height: 0; flex-direction: column; border: 0; border-radius: 0; }
+.geographic-map-shell.is-expanded .geographic-map-frame { flex: 1; min-height: 0; height: auto; }
+.geographic-map-shell.is-expanded > :not(.geographic-map-frame) { flex-shrink: 0; }
+.park-north-label { position: absolute; top: 12px; right: 12px; z-index: 500; border: 1px solid #d9dfe1; border-radius: 8px; background: #fff; padding: 6px 9px; color: #4b5565; font-size: 12px; font-weight: 600; pointer-events: none; }
+.park-landmark-anchor { background: transparent; border: 0; }
+.park-landmark-tooltip.leaflet-tooltip { width: max-content; max-width: 140px; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: #4b5565; padding: 0; pointer-events: none; white-space: normal; }
+.park-landmark-tooltip::before { display: none; }
+.park-landmark-name { display: block; width: max-content; max-width: 140px; overflow-wrap: normal; word-break: keep-all; white-space: normal; text-align: center; font-size: 12px; line-height: 1.3; font-weight: 500; text-shadow: 0 1px 2px #fff, 1px 0 2px #fff, -1px 0 2px #fff; }
+.park-landmark-major { font-size: 15px; font-weight: 700; color: #273b32; }
+.park-facility-marker.leaflet-marker-icon { display: flex; align-items: center; justify-content: center; border: 0; background: transparent; }
+.park-facility-dot { display: flex; width: 30px; height: 30px; align-items: center; justify-content: center; border: 2px solid #fff; border-radius: 50%; color: #fff; background: var(--pin-color); box-shadow: 0 1px 5px #0002; }
+.park-facility-dot svg { width: 18px; height: 18px; }
+.park-facility-marker.is-selected .park-facility-dot { width: 38px; height: 38px; box-shadow: 0 0 0 4px #1b6b4b22, 0 2px 6px #0002; }
+.park-pin-tooltip.leaflet-tooltip { width: max-content; max-width: min(230px, calc(100vw - 64px)); border: 0; border-radius: 8px; background: #24352c; padding: 8px 10px; color: #fff; white-space: normal; overflow-wrap: break-word; word-break: keep-all; font-family: inherit; font-size: 13px; line-height: 1.4; }
+.park-pin-tooltip.leaflet-tooltip-top::before { border-top-color: #24352c; }
+.park-location-label { font-family: inherit; font-size: 12px; font-weight: 600; color: #2563eb; }
+.park-gate-marker { display: inline-flex; min-height: 32px; align-items: center; justify-content: center; border: 1px solid #c7d0cb; border-radius: 8px; background: #fff; padding: 4px 8px; color: #4b5565; font-family: inherit; font-size: 13px; white-space: nowrap; }
+.park-gate-marker.is-recommended { color: white; border-color: #1b6b4b; background: #1b6b4b; }
+.geographic-map .leaflet-control-attribution { max-width: 100%; font-family: inherit; font-size: 10px; line-height: 1.5; background: #fffffff0; }
+.geographic-map .leaflet-control-attribution a { color: #465c50; text-decoration: underline; }
+.park-map-guidance { position: absolute; z-index: 500; top: 12px; left: 12px; right: 12px; border: 1px solid #d9e1dd; border-radius: 12px; background: #fffffff5; padding: 16px; box-shadow: 0 2px 8px #162b2010; pointer-events: none; }
+.park-heading-anchor { border: 0; background: transparent; pointer-events: none; }
+.park-heading-pointer { width: 96px; height: 96px; transform-origin: center; transition: transform 120ms linear; }
+.park-heading-pointer svg { display: block; width: 96px; height: 96px; overflow: visible; }
+.park-heading-cone { fill: var(--heading-color, #3182f6); opacity: .2; }
+.park-heading-tip { fill: var(--heading-color, #3182f6); }
 
 @keyframes loc-pulse {
   0% {
@@ -163,13 +301,44 @@ html[data-text-scale="3"] body {
 .cosmos-branch-left {
   transform-origin: 0% 100%;
   will-change: transform;
-  animation: cosmos-branch-left 7.4s ease-in-out 2.55s infinite;
+  animation: cosmos-branch-left 7.4s ease-in-out infinite;
 }
 
 .cosmos-branch-right {
   transform-origin: 100% 0%;
   will-change: transform;
-  animation: cosmos-branch-right 8.3s ease-in-out 2.75s infinite;
+  animation: cosmos-branch-right 8.3s ease-in-out infinite;
+}
+
+/* 흔들림은 처음부터 이어지고, 별도 레이어에서 등장만 처리해 전환 시 각도가 튀지 않는다. */
+@keyframes cosmos-reveal-left {
+  from { opacity: 0; transform: translate3d(-16px, 24px, 0) scale(0.86) rotate(-4deg); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
+}
+
+@keyframes cosmos-reveal-right {
+  from { opacity: 0; transform: translate3d(16px, -20px, 0) scale(0.86) rotate(4deg); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
+}
+
+.cosmos-reveal-left,
+.cosmos-reveal-right {
+  will-change: transform, opacity;
+  animation-duration: 1.8s;
+  animation-timing-function: var(--ease-out-soft);
+  animation-fill-mode: both;
+}
+
+.cosmos-reveal-left {
+  transform-origin: 0% 100%;
+  animation-name: cosmos-reveal-left;
+  animation-delay: 1.05s;
+}
+
+.cosmos-reveal-right {
+  transform-origin: 100% 0%;
+  animation-name: cosmos-reveal-right;
+  animation-delay: 1.22s;
 }
 
 @keyframes petal-fall-y {
@@ -205,4 +374,21 @@ html[data-text-scale="3"] body {
 
 .petal-flutter-x {
   animation: petal-flutter-x var(--flutter-dur, 4.2s) ease-in-out var(--flutter-delay, 0s) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cosmos-branch-left,
+  .cosmos-branch-right,
+  .cosmos-reveal-left,
+  .cosmos-reveal-right,
+  .petal-fall-y,
+  .petal-flutter-x {
+    animation: none !important;
+  }
+
+  .cosmos-reveal-left,
+  .cosmos-reveal-right {
+    opacity: 1;
+    transform: none;
+  }
 }

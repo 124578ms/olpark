@@ -1,5 +1,5 @@
 // 실시간·예보 데이터 (scripts/fetch_live.py가 30분마다 만든 live.json)
-import { fixedShowPlan, nowKST, showPlanFor, type Scale, type ShowPlan, type SiteData } from './model'
+import { fixedShowPlan, levelOf, nowKST, showPlanFor, type Level, type Scale, type ShowPlan, type SiteData } from './model'
 
 export type WeatherHour = { tmp: number | null; pop: number | null; sky: number; pty: number }
 export type MidDay = { popAm: number | null; popPm: number | null; wfAm: string; wfPm: string; taMin: number | null; taMax: number | null }
@@ -236,6 +236,22 @@ export function isLiveStale(live: Live | null, now: Date): boolean {
   const updMs = parseKstTimestamp(live.updatedAt)
   const nowMs = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), now.getMinutes())
   return Number.isNaN(updMs) || nowMs - updMs > 120 * 60000 || live.updatedAt.slice(0, 10) !== isoDate(now)
+}
+
+/** 관측 출입문의 2025년 시간대별 비중으로 전체 주차 대수를 환산해 기존 혼잡 등급을 적용한다. */
+export function liveParkingLevel(site: SiteData | null, live: Live | null): Level | null {
+  if (!site || !live?.parking || !Number.isFinite(live.parking.sum) || live.parking.sum < 0) return null
+  const hour = Number(live.updatedAt.slice(11, 13))
+  if (!Number.isInteger(hour) || hour < 0 || hour > 23 || live.parking.gates.length === 0) return null
+  let share = 0
+  for (const gate of new Set(live.parking.gates)) {
+    const index = site.gates.indexOf(gate)
+    const value = index < 0 ? undefined : site.gateShare[hour]?.[index]
+    if (value === undefined || !Number.isFinite(value) || value < 0) return null
+    share += value
+  }
+  if (share <= 0 || share > 1.001) return null
+  return levelOf(site, live.parking.sum / share)
 }
 
 /** 오늘 실시간 주차(동2·남2·북2문)와 기준 예상의 차이를 향후 3시간 예보에 감쇠 반영 */

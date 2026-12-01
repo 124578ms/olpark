@@ -83,14 +83,14 @@ export function WidgetHead({
   right?: ReactNode
 }) {
   return (
-    <div className="flex items-start justify-between gap-3">
-      <div className="min-w-0 flex-1">
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="min-w-[min(100%,12rem)] flex-1">
         <h2 id={id} className="text-[18px] font-bold leading-snug tracking-[-0.02em] text-ink sm:text-[19px]">
           {title}
         </h2>
         {subtitle && <p className="mt-0.5 text-[13px] text-ink-3">{subtitle}</p>}
       </div>
-      {right && <div className="shrink-0">{right}</div>}
+      {right && <div className="max-w-full shrink-0">{right}</div>}
     </div>
   )
 }

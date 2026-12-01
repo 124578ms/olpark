@@ -1,16 +1,21 @@
 import { motion } from 'motion/react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { DataMethod } from './components/DataMethod'
 import { Forecast, ForecastSummary } from './components/Forecast'
 import { Gates } from './components/Gates'
+import { FacilityFinder } from './components/FacilityFinder'
 import { ShowImpact } from './components/ShowImpact'
 import { ShowSchedule } from './components/ShowSchedule'
 import { GuideMenuScreen } from './components/GuideMenuScreen'
 import { StartScreen } from './components/StartScreen'
+import { TextSizeControl } from './components/TextSizeControl'
+import { LanguageMenu } from './components/LanguageMenu'
+import { PageTransition } from './components/PageTransition'
 import { OlparkLogo } from './components/ui'
 import type { FacilityFilter } from './lib/facilities'
 import type { UserLocation } from './lib/geo'
-import { LANG_OPTIONS, T, useLang, type Lang } from './lib/i18n'
+import { T, useLang } from './lib/i18n'
+import { SIM_COPY } from './lib/simulationCopy'
 import {
   applyLiveCalibration,
   computeLiveCalibration,
@@ -41,9 +46,14 @@ import {
 type AppView = 'home' | 'menu' | 'forecast' | 'shows' | 'care' | 'method'
 type ActiveView = Exclude<AppView, 'home' | 'menu'>
 
-export type TextScale = 0 | 1 | 2 | 3
-export const TEXT_SCALE_LABELS = ['기본', '크게', '더 크게', '아주 크게'] as const
+function viewFromUrl(): AppView {
+  if (typeof window === 'undefined') return 'home'
+  const hash = window.location.hash.slice(1)
+  if (hash === 'menu' || hash === 'forecast' || hash === 'shows' || hash === 'care' || hash === 'method') return hash
+  return 'home'
+}
 
+export type TextScale = 0 | 1 | 2 | 3
 const TEXT_SCALE_KEY = 'olpark-text-scale'
 const LEGACY_LARGE_KEY = 'olpark-large-text'
 
@@ -60,11 +70,12 @@ function loadInitialTextScale(): TextScale {
 }
 
 export default function App() {
-  const { lang, setLang } = useLang()
+  const { lang } = useLang()
   const t = T[lang]
+  const simulationHeader = { ko: '가상 테스트 중', en: 'Simulation', ja: '仮想テスト中', zh: '虚拟测试中' }[lang]
   const [site, setSite] = useState<SiteData | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [view, setView] = useState<AppView>('home')
+  const [view, setView] = useState<AppView>(viewFromUrl)
   const [textScale, setTextScale] = useState<TextScale>(loadInitialTextScale)
   const [dayOffset, setDayOffset] = useState(0)
   // null이면 자동: 그날 공연 일정이 있으면 켠다
@@ -87,6 +98,7 @@ export default function App() {
 
   // 실시간 GPS 상태 (상단 바 · 지도 위젯 공통 공유)
   const [watching, setWatching] = useState(false)
+  const [virtualLocationActive, setVirtualLocationActive] = useState(false)
   const [userLoc, setUserLoc] = useState<UserLocation | null>(null)
   const [locError, setLocError] = useState<string | null>(null)
   const watchIdRef = useRef<number | null>(null)
@@ -119,11 +131,14 @@ export default function App() {
           lat: pos.coords.latitude,
           lng: pos.coords.longitude,
           accuracy: pos.coords.accuracy,
+          heading: typeof pos.coords.heading === 'number' && Number.isFinite(pos.coords.heading) ? pos.coords.heading : null,
+          speed: typeof pos.coords.speed === 'number' && Number.isFinite(pos.coords.speed) ? pos.coords.speed : null,
         })
       },
       (err) => {
         setLocError(err.code === 1 ? t.locErr1 : err.code === 2 ? t.locErr2 : err.code === 3 ? t.locErr3 : t.locErrOther)
-        stopWatch()
+        // A timeout or temporary loss of signal can recover on the next watch update.
+        if (err.code === 1) stopWatch()
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 },
     )
@@ -134,6 +149,19 @@ export default function App() {
   useEffect(() => {
     loadSite().then(setSite, (e: Error) => setError(e.message))
     loadLive().then(setLive)
+  }, [])
+
+  useEffect(() => {
+    const restoreView = () => {
+      setView(viewFromUrl())
+      window.scrollTo({ top: 0, behavior: 'instant' })
+    }
+    window.addEventListener('popstate', restoreView)
+    window.addEventListener('hashchange', restoreView)
+    return () => {
+      window.removeEventListener('popstate', restoreView)
+      window.removeEventListener('hashchange', restoreView)
+    }
   }, [])
 
   const now = useMemo(() => nowKST(), [])
@@ -178,43 +206,49 @@ export default function App() {
   const loads = useMemo(() => (site ? gateLoads(site, activeHour) : []), [site, activeHour])
   const bestGate = useMemo(() => (loads.length ? recommendGateForVenue(loads, venueId) : null), [loads, venueId])
 
-  const enterView = (next: ActiveView, nextCare?: FacilityFilter) => {
-    if (next === 'care' && nextCare !== undefined) setCareFilter(nextCare)
+  const navigate = (next: AppView) => {
+    if (typeof window !== 'undefined') {
+      const hash = next === 'home' ? '' : `#${next}`
+      if (window.location.hash !== hash) {
+        window.history.pushState(null, '', `${window.location.pathname}${window.location.search}${hash}`)
+      }
+      window.scrollTo({ top: 0, behavior: 'instant' })
+    }
     setView(next)
-    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
+  const enterView = (next: ActiveView, nextCare?: FacilityFilter) => {
+    if (next === 'care' && nextCare !== undefined) setCareFilter(nextCare)
+    navigate(next)
+  }
+
+  let screen: ReactNode
   if (view === 'home') {
-    return (
+    screen = (
       <StartScreen
         textScale={textScale}
         onTextScale={setTextScale}
-        onEnterMenu={() => {
-          setView('menu')
-          if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' })
-        }}
+        onEnterMenu={() => navigate('menu')}
       />
     )
-  }
-
-  if (view === 'menu') {
-    return (
+  } else if (view === 'menu') {
+    screen = (
       <GuideMenuScreen
-        now={now}
         live={live}
-        validationDays={site?.validation?.days ?? null}
-        withinOnePct={site?.validation ? Math.round(site.validation.full.withinOneLevel * 100) : null}
+        site={site}
         textScale={textScale}
         onTextScale={setTextScale}
-        onBackHome={() => {
-          setView('home')
-          if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' })
+        onBackHome={() => navigate('home')}
+        onViewStatus={() => {
+          setDayOffset(0)
+          setHour(null)
+          setWithShow(null)
+          enterView('forecast')
         }}
         onEnter={enterView}
       />
     )
-  }
-
+  } else {
   const tabs: { id: ActiveView; label: string; short: string }[] = [
     { id: 'forecast', label: '예보·출입문', short: '예보' },
     { id: 'shows', label: '공연 일정', short: '공연' },
@@ -222,15 +256,15 @@ export default function App() {
     { id: 'method', label: '데이터·검증', short: '검증' },
   ]
 
-  return (
+  screen = (
     <div className="min-h-screen bg-paper text-ink">
-      {/* 컴팩트 56px 상단 앱 바: 안내 선택 복귀 로고 + 4개 집중 뷰 탭 + 가+ + 언어 + 내 위치 */}
+      {/* 상단 앱 바: 좁은 화면과 큰 글자 설정에서는 조작부를 다음 줄로 배치 */}
       <header className="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-[56px] max-w-[1320px] items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-2 sm:gap-4 lg:gap-6">
+        <div className="flex min-h-[56px] flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-6 lg:px-8">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-4 lg:gap-6">
             <button
               type="button"
-              onClick={() => setView('menu')}
+              onClick={() => navigate('menu')}
               aria-label="안내 선택 화면으로"
               title="안내 선택 화면으로"
               className="inline-flex min-w-0 shrink-0 items-center gap-2 rounded-[8px] px-1 py-0.5 text-[15px] font-bold tracking-[-0.02em] text-ink transition-colors hover:bg-sunk sm:text-[16px]"
@@ -261,93 +295,53 @@ export default function App() {
             </nav>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-            {/* 데스크톱: 가- · 단계명 · 가+ 스테퍼 */}
-            <div
-              className="hidden items-center overflow-hidden rounded-[8px] border border-line-strong bg-[#f2f4f6] sm:inline-flex"
-              role="group"
-              aria-label="글자 크기 조절"
-            >
-              <button
-                type="button"
-                disabled={textScale === 0}
-                onClick={() => setTextScale((s) => Math.max(0, s - 1) as TextScale)}
-                aria-label="글자 작게"
-                className="px-2 py-1 text-[11.5px] font-bold text-ink transition-colors hover:bg-[#e5e8eb] disabled:opacity-35"
-              >
-                가-
-              </button>
-              <button
-                type="button"
-                onClick={() => setTextScale(0)}
-                title="기본 크기로 재설정"
-                className={`px-2 py-1 text-[11.5px] font-semibold transition-colors ${
-                  textScale > 0 ? 'bg-[#1b6b4b] text-white' : 'bg-white text-ink-2'
-                }`}
-              >
-                {TEXT_SCALE_LABELS[textScale]}
-              </button>
-              <button
-                type="button"
-                disabled={textScale === 3}
-                onClick={() => setTextScale((s) => Math.min(3, s + 1) as TextScale)}
-                aria-label="글자 크게"
-                className="px-2 py-1 text-[11.5px] font-bold text-ink transition-colors hover:bg-[#e5e8eb] disabled:opacity-35"
-              >
-                가+
-              </button>
+          <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
+            <div className="order-1">
+              <TextSizeControl value={textScale} onChange={setTextScale} />
             </div>
 
-            {/* 모바일: 1탭 단계 순환 버튼 */}
-            <button
-              type="button"
-              onClick={() => setTextScale((s) => ((s + 1) % 4) as TextScale)}
-              aria-label={`글자 크기 변경 (현재 ${TEXT_SCALE_LABELS[textScale]})`}
-              className={`inline-flex items-center rounded-[8px] px-2 py-1 text-[11.5px] font-bold transition-colors sm:hidden ${
-                textScale > 0 ? 'bg-[#1b6b4b] text-white' : 'bg-[#f2f4f6] text-ink-2 hover:bg-[#e5e8eb]'
-              }`}
-            >
-              {textScale === 0 ? '가+' : `가${textScale}`}
-            </button>
-
-            <select
-              aria-label="Language"
-              value={lang}
-              onChange={(e) => setLang(e.target.value as Lang)}
-              className="rounded-[8px] border border-line-strong bg-white px-1 py-1 text-[11px] font-medium text-ink-2 hover:bg-sunk sm:px-2 sm:py-1.5 sm:text-[12px]"
-            >
-              {LANG_OPTIONS.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.short}
-                </option>
-              ))}
-            </select>
+            <div className="order-2">
+              <LanguageMenu />
+            </div>
 
             <button
               type="button"
               onClick={toggleLocation}
+              disabled={virtualLocationActive}
+              title={virtualLocationActive ? SIM_COPY[lang].badge : undefined}
               aria-pressed={watching}
               className={`inline-flex items-center gap-1 whitespace-nowrap rounded-[10px] px-2 py-1 text-[11.5px] font-semibold transition-colors sm:gap-1.5 sm:px-3.5 sm:py-1.5 sm:text-[13px] ${
-                watching
+                virtualLocationActive ? 'bg-[#fff2d8] text-[#875313]' : watching
                   ? 'bg-[#3182f6] text-white'
                   : 'bg-[#e8f5ee] text-[#1b6b4b] hover:bg-[#d7eee2]'
               }`}
             >
               <span
-                className={`h-2 w-2 rounded-full ${watching ? 'animate-pulse bg-white' : 'bg-[#1b6b4b]'}`}
+                className={`h-2 w-2 rounded-full ${virtualLocationActive ? 'bg-[#b7791f]' : watching ? 'animate-pulse bg-white' : 'bg-[#1b6b4b]'}`}
                 aria-hidden
               />
-              <span className="sm:hidden">{watching ? (userLoc ? '추적 중' : '찾는 중') : '내 위치'}</span>
-              <span className="hidden sm:inline">{watching ? (userLoc ? t.locTracking : t.locFinding) : t.locWatch}</span>
+              <span className="sm:hidden">{virtualLocationActive ? simulationHeader : watching ? (userLoc ? '추적 중' : '찾는 중') : '내 위치'}</span>
+              <span className="hidden sm:inline">{virtualLocationActive ? simulationHeader : watching ? (userLoc ? t.locTracking : t.locFinding) : t.locWatch}</span>
             </button>
           </div>
         </div>
       </header>
 
       <main className="mx-auto max-w-[1320px] px-3.5 py-4 pb-16 sm:px-6 sm:py-6 lg:px-8">
-        {error && <p className="pt-16 text-center text-ink-2">{error}</p>}
-        {!site && !error && <p className="pt-16 text-center text-ink-3">{t.loading}</p>}
-        {site && loads.length > 0 && bestGate && (
+        {view === 'care' && <motion.div key="care" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}>
+          <FacilityFinder
+            careFilter={careFilter}
+            onFilter={setCareFilter}
+            userLoc={userLoc}
+            watching={watching}
+            locError={locError}
+            onToggleLocation={toggleLocation}
+            onSimulationChange={setVirtualLocationActive}
+          />
+        </motion.div>}
+        {view !== 'care' && error && <p className="pt-16 text-center text-ink-2">{error}</p>}
+        {view !== 'care' && !site && !error && <p className="pt-16 text-center text-ink-3">{t.loading}</p>}
+        {view !== 'care' && site && loads.length > 0 && bestGate && (
           <motion.div
             key={view}
             initial={{ opacity: 0, y: 8 }}
@@ -406,15 +400,10 @@ export default function App() {
                     venueId={venueId}
                     onVenue={setVenueId}
                     events={dayEvents}
-                    mapTab="gates"
-                    onMapTab={(tab) => {
-                      if (tab !== 'gates') enterView('care', tab)
-                    }}
                     userLoc={userLoc}
                     watching={watching}
                     locError={locError}
                     onToggleLocation={toggleLocation}
-                    layout="compact"
                   />
                 </div>
               </>
@@ -441,28 +430,6 @@ export default function App() {
               </div>
             )}
 
-            {view === 'care' && (
-              <Gates
-                loads={loads}
-                hour={activeHour}
-                best={bestGate}
-                rows={site.source.rows}
-                venueId={venueId}
-                onVenue={setVenueId}
-                events={dayEvents}
-                mapTab={careFilter}
-                onMapTab={(tab) => {
-                  if (tab === 'gates') enterView('forecast')
-                  else setCareFilter(tab)
-                }}
-                userLoc={userLoc}
-                watching={watching}
-                locError={locError}
-                onToggleLocation={toggleLocation}
-                layout="wide"
-              />
-            )}
-
             {view === 'method' && <DataMethod site={site} defaultExpanded={true} />}
           </motion.div>
         )}
@@ -477,4 +444,7 @@ export default function App() {
       </footer>
     </div>
   )
+  }
+
+  return <PageTransition screen={view === 'home' ? 'home' : view === 'menu' ? 'menu' : 'details'}>{screen}</PageTransition>
 }

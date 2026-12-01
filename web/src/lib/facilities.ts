@@ -923,8 +923,7 @@ export function computeParkRoute(
   }
 }
 
-export function externalMapUrl(target: Facility, from?: { lat: number; lng: number } | null): string {
+export function externalMapUrl(target: Facility): string {
   const dest = `${target.lat.toFixed(5)},${target.lng.toFixed(5)}`
-  const orig = from ? `&origin=${from.lat.toFixed(5)},${from.lng.toFixed(5)}` : ''
-  return `https://www.google.com/maps/dir/?api=1&destination=${dest}${orig}&travelmode=walking`
+  return `https://www.google.com/maps/search/?api=1&query=${dest}`
 }
